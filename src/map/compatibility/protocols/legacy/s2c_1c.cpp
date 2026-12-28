@@ -26,6 +26,7 @@
 #include "groups.h"
 #include "ids.h"
 
+#include "compatibility/cutscene.h"
 #include "entities/char_entity.h"
 #include "event_info.h"
 #include "map_session.h"
@@ -491,7 +492,8 @@ auto mapVendorParams(CBasicPacket& packet, const uint16 zone, const uint16 event
 // Legacy clients can only run events that are in their own zone files. For a newer event they never
 // send the end, and the player stays locked (Dkhaaya, zone 50). So the event isn't sent: the client
 // gets a 0x052 release instead, and the server closes its side without the finish handler, as if the
-// event never started. No quest progress, no reward.
+// event never started (cutscene::skipMissingEvent). No quest progress, no reward.
+// Zone-in events go out in the 0x00A instead and are checked there (s2c_00.cpp).
 // The Home Point event (8700) is sent as the zone's legacy Home Point event.
 // A map seller's params are rewritten for its legacy menu (0x034 only: the other two carry no params).
 template <size_t kEventNumOffset>
@@ -521,12 +523,7 @@ auto eventGuard(MapSession* PSession, CBasicPacket& packet) -> Result
         return Result::Pass;
     }
 
-    auto* PChar = PSession->PChar.get();
-    ShowInfoFmt("legacy: event {} in zone {} is not in the legacy data; skipped for {}", event, zone, PChar ? PChar->getName() : "?");
-    if (PChar && PChar->currentEvent && PChar->currentEvent->eventId == event)
-    {
-        PChar->endCurrentEvent();
-    }
+    cutscene::skipMissingEvent(PSession, "event", zone, event);
 
     packet.setType(0x052);
     packet.setSize(0x08);

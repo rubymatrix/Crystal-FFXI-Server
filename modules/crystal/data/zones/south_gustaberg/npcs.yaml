@@ -238,10 +238,6 @@ npcs:
     status:   disappear
     widescan: false
 
-  17216235: # ???
-    status:   disappear
-    widescan: false
-
   17216236: # blank
     status:   disappear
     widescan: false

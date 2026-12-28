@@ -11,6 +11,11 @@
 
 local quest = Quest:new(xi.questLog.JEUNO, xi.quest.id.jeuno.UNLISTED_QUALITIES)
 
+quest.reward =
+{
+    item = xi.item.SILVER_INGOT,
+}
+
 -- Packs Fellow properties into a single integer, as expected by events.
 -- 0000 0000 FFFF SS00 00PP PP00 0RRR NNNN
 -- Face, Size, Personality, Race, Name
@@ -235,15 +240,22 @@ quest.sections =
         {
             ['Luto_Mewrilah'] = quest:progressEvent(10032),
 
-            -- TODO: Quest completion disabled until core changes made to save Fellows
-            -- onEventFinish =
-            -- {
-            --     [10032] = function(player, csid, option, npc)
-            --         if option == 0 and npcUtil.giveItem(player, xi.item.SILVER_INGOT) then
-            --             quest:complete(player)
-            --         end
-            --     end,
-            -- },
+            onEventFinish =
+            {
+                [10032] = function(player, csid, option, npc)
+                    if option ~= 0 then
+                        return
+                    end
+
+                    -- quest:complete() clears every quest var. Fellow core isn't implemented yet,
+                    -- so keep the chosen fellow (same packing as 'Data') in a char var that
+                    -- outlives the quest, for the follow-up Fellow quests to read.
+                    local data = quest:getVar(player, 'Data')
+                    if quest:complete(player) then
+                        player:setCharVar('[Fellow]Data', data)
+                    end
+                end,
+            },
         },
     },
 }

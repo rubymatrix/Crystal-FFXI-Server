@@ -20,7 +20,10 @@
 */
 
 #include "groups.h"
+#include "ids.h"
 
+#include "compatibility/cutscene.h"
+#include "entities/char_entity.h"
 #include "map_session.h"
 
 #include <algorithm>
@@ -63,10 +66,42 @@ auto clampChocoboIndex(const uint8 flags) -> uint8
     return flags;
 }
 
+// A zone-in event the client's files lack leaves the screen black, so it is removed from the 0x00A:
+// EventNum (0x62) and SendCount (0xAC) cleared, server_status (0x1F) set back to the player's animation.
+void dropMissingZoneInEvent(MapSession* PSession, CBasicPacket& packet)
+{
+    const auto zone  = packet.ref<uint16>(0x62);
+    const auto event = packet.ref<uint16>(0x64);
+    if (zone == 0 || ids::hasEvent(zone, event))
+    {
+        return;
+    }
+
+    // Ending the server's event also resets the player's animation (none, dead or mounted).
+    cutscene::skipMissingEvent(PSession, "zone-in event", zone, event);
+
+    const auto* PChar        = PSession->PChar.get();
+    packet.ref<uint16>(0x62) = 0;
+    packet.ref<uint16>(0xAC) = 0;
+    packet.ref<uint8>(0x1F)  = PChar ? static_cast<uint8>(PChar->animation) : 0;
+}
+
 // 0x00A - GP_SERV_LOGIN
 // Same layout as today. Only values legacy clients can't show are fixed.
-auto login(MapSession* /* PSession */, CBasicPacket& packet) -> Result
+auto login(MapSession* PSession, CBasicPacket& packet) -> Result
 {
+    dropMissingZoneInEvent(PSession, packet);
+
+    // The actors sent ahead with the zone-in event are flagged (charNpc), so the client starts the event once it
+    // has them all, instead of waiting out its countdown for the one flagged NPC the server's SendCount asks for.
+    if (packet.ref<uint16>(0x62) != 0 && PSession->PChar)
+    {
+        if (const auto count = cutscene::zoneInActorCount(PSession->PChar.get()))
+        {
+            packet.ref<uint16>(0xAC) = count;
+        }
+    }
+
     packet.ref<uint8>(0x20) = clampChocoboIndex(packet.ref<uint8>(0x20));
 
     // Remove Monstrosity data
@@ -140,12 +175,21 @@ auto charPc(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 }
 
 // 0x00E - GP_SERV_CHAR_NPC
-auto charNpc(MapSession* /* PSession */, CBasicPacket& packet) -> Result
+auto charNpc(MapSession* PSession, CBasicPacket& packet) -> Result
 {
     const auto actIndex = packet.ref<uint16>(0x08);
     if (!(actIndex < 0x400 || (actIndex >= 0x700 && actIndex < 0x800)))
     {
         return Result::Drop;
+    }
+
+    // An actor sent ahead with the zone-in event counts toward the client's zone-in hold (compatibility/cutscene.h):
+    // bit 0 of 0x1A, below the target index. This runs before the entity remap, so actIndex is still today's.
+    auto result = Result::Pass;
+    if (PSession->PChar && cutscene::isZoneInActor(PSession->PChar.get(), actIndex))
+    {
+        packet.ref<uint8>(0x1A) |= 1;
+        result = Result::Rewritten;
     }
 
     // Gathering points use the resource node models (2422-2424), added around 2014. Legacy clients
@@ -162,7 +206,7 @@ auto charNpc(MapSession* /* PSession */, CBasicPacket& packet) -> Result
         }
     }
 
-    return Result::Pass;
+    return result;
 }
 
 // 0x012 - GP_SERV_GM

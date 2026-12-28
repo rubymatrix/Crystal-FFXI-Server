@@ -82,14 +82,6 @@ npcs:
     status:   disappear
     widescan: false
 
-  17531183: # _545
-    status:   disappear
-    widescan: false
-
-  17531190: # blank
-    status:   disappear
-    widescan: false
-
   17531193: # Moogle
     status:   disappear
     widescan: false

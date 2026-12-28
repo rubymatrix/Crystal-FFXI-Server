@@ -26,21 +26,25 @@
 #include "common/cbasetypes.h"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 // Id remapping for one older client build. The server's ids come from today's DATs; an older client
 // indexes its own, where most tables have shifted. Each profile has its own set, generated on a machine
-// with both installs (FFXI-PS2 repo: tools/dialog_map.py, entity_map.py, item_map.py, event_map.py) and
-// read from res/compatibility/<version>/:
+// with both installs (tools/compat/: dialog_map.py, entity_map.py, item_map.py, event_map.py, cutscene_map.py)
+// and read from res/compatibility/<version>/:
 //
-//     dialog_map.bin  "PS2DLG01"  zone dialog line, today -> old
-//     entity_map.bin  "PS2ENT01"  static entity index, today -> old (and back)
-//     items.bin       "PS2ITM01"  bitset of the item ids the old install has
-//     events.bin      "PS2EVT01"  event numbers each zone's old event files carry
+//     dialog_map.bin    "PS2DLG01"  zone dialog line, today -> old
+//     entity_map.bin    "PS2ENT01"  static entity index, today -> old (and back)
+//     items.bin         "PS2ITM01"  bitset of the item ids the old install has
+//     events.bin        "PS2EVT01"  event numbers each zone's old event files carry
+//     cutscene_map.bin  "PS2CUT01"  old event -> the actors it uses, as old indexes (compatibility/cutscene.h)
 //
 // A missing file turns its remapping off (ids pass unchanged, nothing is filtered) with a warning.
+// cutscene_map.bin is optional (only clients that request cutscene actors one by one need it): without it, no
+// actors are sent ahead.
 
 namespace compatibility
 {
@@ -56,6 +60,10 @@ public:
     auto mesNum(uint16 zoneId, uint16 mesNum) const -> std::optional<uint16>;
     auto hasItem(uint16 itemId) const -> bool;
     auto hasEvent(uint16 zoneId, uint16 eventId) const -> bool;
+
+    // The actors an old event uses, as the old client's indexes in the order it checks them; empty when the event
+    // has no list.
+    auto cutscene(uint16 zoneId, uint16 eventId) const -> std::span<const uint16>;
 
     // Static entities (UniqueNo 0x01000000 | zone << 12 | index, ActIndex = index < 0x400).
     static auto isStatic(uint32 uniqueNo) -> bool;
@@ -77,6 +85,8 @@ private:
     ZoneTable   entityReverse_;
     ZoneTable   events_;
     ItemSet     items_;
+
+    std::unordered_map<uint32, std::vector<uint16>> cutscenes_; // by zone << 16 | event
 };
 
 } // namespace compatibility
