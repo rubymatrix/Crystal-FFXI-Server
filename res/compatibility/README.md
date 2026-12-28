@@ -204,6 +204,26 @@ XI_OLD=<older install root> XI_OLD_HIGH_SHIFT=1320 python entity_map_suffix.py <
 
 **Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `tools/compat/corrections/<version>.yaml` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`). The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
 
+### From content packs
+
+`build_from_packs.py` builds the same files without either install, from two content packs (YAML exports of a client's
+data). Packs hold game text, so they stay out of this repository; the maps hold only numbers.
+
+```
+cd tools/compat
+python build_from_packs.py <older pack> <today's pack> <version> <out folder>
+```
+
+It never writes to `res/compatibility/`. The out folder gets the maps and `report.json`, which lists every value that
+differs from the shipped files. Read that before copying anything over.
+
+- It uses the matching rules of the scripts above, plus one: an unnamed actor of today that plays all the events of an
+  older one, and otherwise only events the older zone didn't have, is paired with it.
+- It applies every pair in `corrections/<version>.yaml`. Each pair carries a hash of both NPCs' names and events. If
+  either has changed, the build stops and prints the hashes it found, so the pair can be checked again.
+- It stops, with exit code 1 and no maps written, on a damaged or incomplete pack or an unknown pack format.
+- `cutscene_map.bin` is only built for PS2 packs.
+
 On Windows the event generator needs the `TMP` environment variable (it caches the parsed event files there).
 
 ## Checking a file

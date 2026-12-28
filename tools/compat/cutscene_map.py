@@ -59,10 +59,10 @@ def blocks(raw):
     return out
 
 
-def event_actors(raw):
-    """zone event file -> {event: [actor index, ...]} for the events kept (see above), sorted by event"""
+def actors_by_event(zone_blocks):
+    """[(UniqueNo, [event numbers])] -> {event: [actor index, ...]} for the events kept (see above), sorted by event"""
     zone_events, actors = set(), {}
-    for uid, events in blocks(raw):
+    for uid, events in zone_blocks:
         if uid >> 24 != 1:
             zone_events.update(events)
             continue
@@ -105,7 +105,7 @@ def main():
     old = Install(PS2)
     zones, events, entries, unmapped = [], 0, 0, 0
     for zone in sorted(mapped):
-        lists = event_actors(old.read(old_id(event_id(zone), zone)))
+        lists = actors_by_event(blocks(old.read(old_id(event_id(zone), zone))))
         if not lists:
             continue
         zones.append((zone, lists))
