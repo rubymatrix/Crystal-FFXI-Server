@@ -96,9 +96,9 @@ the values mean.
   adds 24 pairings, all Home Point #1. The 2010 opening cutscenes of the three San d'Oria cities list the Home Point as a
   required actor.
 - **Hints pass**: `tools/compat/entity_map_hints.py` adds pairs that were checked by hand, listed per client version in
-  its `HINTS` table. They cover unnamed actors whose events were reworked after the older client shipped, so neither
-  the event alignment nor the suffix pass can find them. 
-  - **Adding one**: append `(zone, today's index, older index, why)` to the version's list, once you have checked that
+  `tools/compat/corrections/<version>.yaml`. They cover unnamed actors whose events were reworked after the older
+  client shipped, so neither the event alignment nor the suffix pass can find them. 
+  - **Adding one**: add it to the version's file (`corrections.py` explains the fields), once you have checked that
     both are the same actor (the event that needs it, its place in the cast, its neighbours' mapping). A wrong pair
     shows today's NPC to the older client, and the Crystal module's NPC lists follow this map.
   - **Finding candidates**: `python entity_map_hints.py --suggest <version> <entity_map.bin>` (with `XI_OLD` and
@@ -202,7 +202,7 @@ python entity_map_hints.py <version> <in entity_map.bin> [<out entity_map.bin>]
 XI_OLD=<older install root> XI_OLD_HIGH_SHIFT=1320 python entity_map_suffix.py <in entity_map.bin> [<out entity_map.bin>]
 ```
 
-**Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `HINTS` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`). The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
+**Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `tools/compat/corrections/<version>.yaml` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`). The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
 
 On Windows the event generator needs the `TMP` environment variable (it caches the parsed event files there).
 

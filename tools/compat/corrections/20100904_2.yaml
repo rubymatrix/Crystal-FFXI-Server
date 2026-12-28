@@ -1,0 +1,132 @@
+# Hand-made pairs for the 2010 PS2 client (20100904_2). corrections.py explains the fields.
+# The zone 51 pairs with older_hash null point past the end of the NPC list in the pack they were entered with: its
+# Treasures of Aht Urhgan files are from the older 20100617_8 update.
+entities:
+  - {zone: 184, today: 0x12F, older: 0x118, today_hash: "5160ebe3f7e9", older_hash: "e9d6886123df",
+     why: "CoP: The Rites of Life intro actor; event 22 in 2010, split into 22 and 36-39 today"}
+  - {zone: 184, today: 0x136, older: 0x11F, today_hash: "bca4831cc93b", older_hash: "e9d6886123df",
+     why: "CoP: The Rites of Life intro actor; event 22 in 2010, event 39 today"}
+  - {zone: 107, today: 0x2EB, older: 0x262, today_hash: "ba365dbbbbf4", older_hash: "b27c13c6c228",
+     why: "the ??? that every 2010 event waits for (idle event); at the end of the list with events 0/1/906 today"}
+  - {zone: 32, today: 0x098, older: 0x03A, today_hash: "e9f355603e2b", older_hash: "874fe7e05d24",
+     why: "Sealions Den cutscene actor, Zilartian"}
+  - {zone: 32, today: 0x099, older: 0x03B, today_hash: "e9f355603e2b", older_hash: "874fe7e05d24",
+     why: "Sealions Den cutscene actor, Zilartian"}
+  - {zone: 32, today: 0x09A, older: 0x03C, today_hash: "e9f355603e2b", older_hash: "874fe7e05d24",
+     why: "Sealions Den cutscene actor, Zilartian"}
+  - {zone: 32, today: 0x09D, older: 0x03F, today_hash: "4bb41d57be07", older_hash: "3f3a10dbdc0d",
+     why: "Sealions Den cutscene actor, Zilartian"}
+  - {zone: 32, today: 0x09E, older: 0x040, today_hash: "6e0ad51b367e", older_hash: "f9cb6c0fe500",
+     why: "Sealions Den cutscene actor, Zilartian"}
+  - {zone: 36, today: 0x074, older: 0x043, today_hash: "5f466a1e3564", older_hash: "a285dcf147ea",
+     why: "unnamed actor; events 1/32001 in 2010, 1/7 today"}
+  - {zone: 51, today: 0x29C, older: 0x278, today_hash: "e9d6886123df", older_hash: "b3550f05cb46",
+     why: "unnamed actor; events 22 in 2010, 22 today"}
+  - {zone: 51, today: 0x2A1, older: 0x27D, today_hash: "1ed97de181d7", older_hash: "b3550f05cb46",
+     why: "unnamed actor; events 21 in 2010, 21 today"}
+  - {zone: 51, today: 0x2A3, older: 0x27F, today_hash: "1ed97de181d7", older_hash: "b3550f05cb46",
+     why: "unnamed actor; events 21 in 2010, 21 today"}
+  - {zone: 51, today: 0x2C0, older: 0x29C, today_hash: "c851eb9bee15", older_hash: null,
+     why: "unnamed actor; events 16/17/18/19 in 2010, 16/17/18/19 today"}
+  - {zone: 51, today: 0x2C1, older: 0x29D, today_hash: "c851eb9bee15", older_hash: null,
+     why: "unnamed actor; events 16/17/18/19 in 2010, 16/17/18/19 today"}
+  - {zone: 51, today: 0x2C2, older: 0x29E, today_hash: "eafd028c5733", older_hash: null,
+     why: "Ratihb; events 16/17/18/19 in 2010, 16/17/18/19 today"}
+  - {zone: 51, today: 0x2C3, older: 0x29F, today_hash: "96866f12cb2a", older_hash: null,
+     why: "Najelith; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2C4, older: 0x2A0, today_hash: "cff2ce2d4d20", older_hash: null,
+     why: "Gadalar; events 16 in 2010, 16 today"}
+  - {zone: 51, today: 0x2C5, older: 0x2A1, today_hash: "f4b659f80819", older_hash: null,
+     why: "Wajran; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2C6, older: 0x2A2, today_hash: "9af4b16ad2cb", older_hash: null,
+     why: "PAKU02; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2C7, older: 0x2A3, today_hash: "f4c5853b340f", older_hash: null,
+     why: "PAKU03; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2C8, older: 0x2A4, today_hash: "b083d5c02dd4", older_hash: null,
+     why: "FAN3; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2C9, older: 0x2A5, today_hash: "b140e80dac66", older_hash: null,
+     why: "FAN4; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2CA, older: 0x2A6, today_hash: "4ad3aea64d57", older_hash: null,
+     why: "FAN7; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2CB, older: 0x2A7, today_hash: "0bd909d38377", older_hash: null,
+     why: "FAN8; events 16/17 in 2010, 16/17 today"}
+  - {zone: 51, today: 0x2CC, older: 0x2A8, today_hash: "f56a7a1f558c", older_hash: null,
+     why: "unnamed actor; events 16/17/18 in 2010, 16/17/18 today"}
+  - {zone: 51, today: 0x2CD, older: 0x2A9, today_hash: "0d681d454801", older_hash: null,
+     why: "Shayadar; events 16/17/18/19 in 2010, 16/17/18/19 today"}
+  - {zone: 51, today: 0x2CE, older: 0x2AA, today_hash: "8020b792dc25", older_hash: null,
+     why: "Habadahl; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2CF, older: 0x2AB, today_hash: "5b3141fe4634", older_hash: null,
+     why: "Malzaab; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2D0, older: 0x2AC, today_hash: "5dc6e94f3ceb", older_hash: null,
+     why: "HEI1; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2D1, older: 0x2AD, today_hash: "be399d9e40c7", older_hash: null,
+     why: "HEI3; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2D2, older: 0x2AE, today_hash: "8a66948b9291", older_hash: null,
+     why: "HEI5; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2D3, older: 0x2AF, today_hash: "9ea2ddd042ea", older_hash: null,
+     why: "HEI7; events 18 in 2010, 18 today"}
+  - {zone: 51, today: 0x2D4, older: 0x2B0, today_hash: "e91a74580e11", older_hash: null,
+     why: "Wajran"}
+  - {zone: 65, today: 0x23C, older: 0x224, today_hash: "ca630d75f119", older_hash: "e1fb20ffa365",
+     why: "unnamed actor; events 227 in 2010, 227 today"}
+  - {zone: 65, today: 0x244, older: 0x22C, today_hash: "a7a5c96b7e23", older_hash: "195bf5be7455",
+     why: "unnamed actor; events 223/227 in 2010, 223/227 today"}
+  - {zone: 80, today: 0x2C8, older: 0x2B9, today_hash: "f1fbeef6cefd", older_hash: "55fddd141993",
+     why: "unnamed actor; events 71/73 in 2010, 177/179/181 today"}
+  - {zone: 80, today: 0x2C9, older: 0x2BA, today_hash: "f1fbeef6cefd", older_hash: "55fddd141993",
+     why: "unnamed actor; events 71/73 in 2010, 177/179/181 today"}
+  - {zone: 80, today: 0x2CA, older: 0x2BB, today_hash: "f1fbeef6cefd", older_hash: "55fddd141993",
+     why: "unnamed actor; events 71/73 in 2010, 177/179/181 today"}
+  - {zone: 80, today: 0x2CB, older: 0x2BC, today_hash: "5e27fa1f55d0", older_hash: "b2bb116f9161",
+     why: "unnamed actor; events 73 in 2010, 181 today"}
+  - {zone: 85, today: 0x2F7, older: 0x2EF, today_hash: "93405ddef148", older_hash: "7b6e051e78c7",
+     why: "unnamed actor; events 1/2/32000/32001 in 2010, 1/2/5/6/32000 today"}
+  - {zone: 85, today: 0x329, older: 0x321, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32A, older: 0x322, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32B, older: 0x323, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32C, older: 0x324, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32D, older: 0x325, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32E, older: 0x326, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x32F, older: 0x327, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 85, today: 0x330, older: 0x328, today_hash: "dc5a5d8bd801", older_hash: "cc6c5a6262e6",
+     why: "unnamed actor; events 32001 in 2010, 6 today"}
+  - {zone: 87, today: 0x261, older: 0x254, today_hash: "a06c1fa91a85", older_hash: "11d44f858fef",
+     why: "unnamed actor; events 60/62/78/347 in 2010, 60/62/347 today"}
+  - {zone: 87, today: 0x262, older: 0x255, today_hash: "a06c1fa91a85", older_hash: "11d44f858fef",
+     why: "unnamed actor; events 60/62/78/347 in 2010, 60/62/347 today"}
+  - {zone: 87, today: 0x26E, older: 0x261, today_hash: "743495d33a1a", older_hash: "2663f7330fcf",
+     why: "unnamed actor; events 60/62/63/77/78/347 in 2010, 60/62/63/77/347 today"}
+  - {zone: 105, today: 0x215, older: 0x1E1, today_hash: "ad877ed5e287", older_hash: "84b77b560b65",
+     why: "unnamed actor; events 504/505/506/507/508 in 2010, 3/20/21/504/505/506/507/508 today"}
+  - {zone: 241, today: 0x0F3, older: 0x0E5, today_hash: "5fbfad47567f", older_hash: "ced7c4b82c66",
+     why: "Same NPC, renamed later"}
+  - {zone: 244, today: 0x09B, older: 0x091, today_hash: "a6df0bc0f6f1", older_hash: "b24f81116122",
+     why: "unnamed actor; events 10062 in 2010, 10206 today"}
+  - {zone: 244, today: 0x0C4, older: 0x0BA, today_hash: "f389fdbe70e0", older_hash: "e80fce5d94df",
+     why: "unnamed actor; events 10136/10151 in 2010, 10136/10208 today"}
+  - {zone: 244, today: 0x0C7, older: 0x0BD, today_hash: "7ffbb39b2677", older_hash: "2c1405a75ba0",
+     why: "unnamed actor; events 10139 in 2010, 10214 today"}
+  - {zone: 244, today: 0x0C8, older: 0x0BE, today_hash: "7ffbb39b2677", older_hash: "2c1405a75ba0",
+     why: "unnamed actor; events 10139 in 2010, 10214 today"}
+  - {zone: 244, today: 0x0C9, older: 0x0BF, today_hash: "7ffbb39b2677", older_hash: "2c1405a75ba0",
+     why: "unnamed actor; events 10139 in 2010, 10214 today"}
+  - {zone: 244, today: 0x0CA, older: 0x0C0, today_hash: "7ffbb39b2677", older_hash: "2c1405a75ba0",
+     why: "unnamed actor; events 10139 in 2010, 10214 today"}
+  - {zone: 244, today: 0x09C, older: 0x092, today_hash: "6e5a2a94c141", older_hash: "12094d162dec", replace: true,
+     why: "unnamed actor; events 10061/10062 in 2010, 10061/10206 today"}
+  - {zone: 244, today: 0x09D, older: 0x093, today_hash: "12094d162dec", older_hash: "12094d162dec", replace: true,
+     why: "unnamed actor; events 10061/10062 in 2010, 10061/10062 today"}
+  - {zone: 244, today: 0x09E, older: 0x094, today_hash: "12094d162dec", older_hash: "12094d162dec", replace: true,
+     why: "unnamed actor; events 10061/10062 in 2010, 10061/10062 today"}
+  - {zone: 244, today: 0x0CB, older: 0x0C1, today_hash: "446ffc59223b", older_hash: "340086e29bf4", replace: true,
+     why: "unnamed actor; events 10139/10151 in 2010, 10151/10209/10210/10211/10214 today"}
+  - {zone: 244, today: 0x0D5, older: 0x0CB, today_hash: "14099b9d036c", older_hash: "340086e29bf4", replace: true,
+     why: "unnamed actor; events 10139/10151 in 2010, 10139/10151/10209/10211/10215 today"}

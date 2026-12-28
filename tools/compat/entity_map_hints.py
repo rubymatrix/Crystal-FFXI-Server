@@ -5,9 +5,9 @@ after the older client shipped, its unnamed actors can carry different events to
 client still lists them as actors the event needs, waits for them, and the server can't answer (actIndexFromClient
 finds no index): the same stall as the Home Point note in entity_map_suffix.py.
 
-Each hint below was checked by hand and says why. A hint fills a slot only if today's index is unmapped and no other
-index of today maps to that older index; otherwise it is skipped with a warning, so a better alignment wins and a
-stale hint shows up in the build output. build_maps.sh runs this right after entity_map.py.
+The hints are in corrections/<version>.yaml, each checked by hand. A hint fills a slot only if today's index is
+unmapped and no other index of today maps to that older index; otherwise it is skipped with a warning, so a better
+alignment wins and a stale hint shows up in the build output. build_maps.sh runs this right after entity_map.py.
 
     python entity_map_hints.py <version> <entity_map.bin in> [<entity_map.bin out>]     (no out = preview only)
     python entity_map_hints.py --suggest <version> <entity_map.bin in>
@@ -19,6 +19,7 @@ client. It reads both installs, so it needs XI_OLD (and XI_OLD_HIGH_SHIFT) as en
 
 import sys
 
+import corrections
 from ffxidat import *
 from entity_map import ent_id, ents, event_id, events_by_index, names_by_index, rec_size
 from entity_map_suffix import read_map, write_map
@@ -26,81 +27,15 @@ from entity_map_suffix import read_map, write_map
 NONE = 0xFFFF
 IDLE_EVENT = 0xFFFE  # carried by many actors, not a scripted event
 
-# version -> [(zone, today's index, older index, why)]
-HINTS = {
-    "20100904_2": [
-        # Lower Delkfutt's Tower, CoP: The Rites of Life intro: the cast sits 23 (0x17) NPC list entries later today,
-        # and these two unnamed actors pair on their events, which changed when event 22 was split into 22 and 36-39.
-        (184, 0x12F, 0x118, "CoP: The Rites of Life intro actor; event 22 in 2010, events 36/38/39 today"),
-        (184, 0x136, 0x11F, "CoP: The Rites of Life intro actor; event 22 in 2010, event 39 today"),
-        # South Gustaberg: the 2010 "???" carries the idle event, so the 2010 client waits for it before every event in
-        # the zone. Today it moved to the end of the list with events 0, 1 and 906; both carry the same work table.
-        (107, 0x2EB, 0x262, "??? that every 2010 event waits for; idle event in 2010, events 0/1/906 today"),
-        (32, 0x098, 0x03A, "Sealions Den cutscene actor, Zilartian"),
-        (32, 0x099, 0x03B, "Sealions Den cutscene actor, Zilartian"),
-        (32, 0x09A, 0x03C, "Sealions Den cutscene actor, Zilartian"),
-        (32, 0x09D, 0x03F, "Sealions Den cutscene actor, Zilartian"),
-        (32, 0x09E, 0x040, "Sealions Den cutscene actor, Zilartian"),
-        (36, 0x074, 0x043, "unnamed actor; events 1/32001 in 2010, 1/7 today"),
-        (51, 0x29C, 0x278, "unnamed actor; events 22 in 2010, 22 today"),
-        (51, 0x2A1, 0x27D, "unnamed actor; events 21 in 2010, 21 today"),
-        (51, 0x2A3, 0x27F, "unnamed actor; events 21 in 2010, 21 today"),
-        (51, 0x2C0, 0x29C, "unnamed actor; events 16/17/18/19 in 2010, 16/17/18/19 today"),
-        (51, 0x2C1, 0x29D, "unnamed actor; events 16/17/18/19 in 2010, 16/17/18/19 today"),
-        (51, 0x2C2, 0x29E, "Ratihb; events 16/17/18/19 in 2010, 16/17/18/19 today"),
-        (51, 0x2C3, 0x29F, "Najelith; events 18 in 2010, 18 today"),
-        (51, 0x2C4, 0x2A0, "Gadalar; events 16 in 2010, 16 today"),
-        (51, 0x2C5, 0x2A1, "Wajran; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2C6, 0x2A2, "PAKU02; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2C7, 0x2A3, "PAKU03; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2C8, 0x2A4, "FAN3; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2C9, 0x2A5, "FAN4; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2CA, 0x2A6, "FAN7; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2CB, 0x2A7, "FAN8; events 16/17 in 2010, 16/17 today"),
-        (51, 0x2CC, 0x2A8, "unnamed actor; events 16/17/18 in 2010, 16/17/18 today"),
-        (51, 0x2CD, 0x2A9, "Shayadar; events 16/17/18/19 in 2010, 16/17/18/19 today"),
-        (51, 0x2CE, 0x2AA, "Habadahl; events 18 in 2010, 18 today"),
-        (51, 0x2CF, 0x2AB, "Malzaab; events 18 in 2010, 18 today"),
-        (51, 0x2D0, 0x2AC, "HEI1; events 18 in 2010, 18 today"),
-        (51, 0x2D1, 0x2AD, "HEI3; events 18 in 2010, 18 today"),
-        (51, 0x2D2, 0x2AE, "HEI5; events 18 in 2010, 18 today"),
-        (51, 0x2D3, 0x2AF, "HEI7; events 18 in 2010, 18 today"),
-        (51, 0x2D4, 0x2B0, "Wajran"),
-        (65, 0x23C, 0x224, "unnamed actor; events 227 in 2010, 227 today"),
-        (65, 0x244, 0x22C, "unnamed actor; events 223/227 in 2010, 223/227 today"),
-        (80, 0x2C8, 0x2B9, "unnamed actor; events 71/73 in 2010, 177/179/181 today"),
-        (80, 0x2C9, 0x2BA, "unnamed actor; events 71/73 in 2010, 177/179/181 today"),
-        (80, 0x2CA, 0x2BB, "unnamed actor; events 71/73 in 2010, 177/179/181 today"),
-        (80, 0x2CB, 0x2BC, "unnamed actor; events 73 in 2010, 181 today"),
-        (85, 0x2F7, 0x2EF, "unnamed actor; events 1/2/32000/32001 in 2010, 1/2/5/6/32000 today"),
-        (85, 0x329, 0x321, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32A, 0x322, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32B, 0x323, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32C, 0x324, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32D, 0x325, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32E, 0x326, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x32F, 0x327, "unnamed actor; events 32001 in 2010, 6 today"),
-        (85, 0x330, 0x328, "unnamed actor; events 32001 in 2010, 6 today"),
-        (87, 0x261, 0x254, "unnamed actor; events 60/62/78/347 in 2010, 60/62/347 today"),
-        (87, 0x262, 0x255, "unnamed actor; events 60/62/78/347 in 2010, 60/62/347 today"),
-        (87, 0x26E, 0x261, "unnamed actor; events 60/62/63/77/78/347 in 2010, 60/62/63/77/347 today"),
-        (105, 0x215, 0x1E1, "unnamed actor; events 504/505/506/507/508 in 2010, 3/20/21/504/505/506/507/508 today"),
-        (241, 0x0F3, 0x0E5, "Same NPC, renamed later"),
-        (244, 0x09B, 0x091, "unnamed actor; events 10062 in 2010, 10206 today"),
-        (244, 0x0C4, 0x0BA, "unnamed actor; events 10136/10151 in 2010, 10136/10208 today"),
-        (244, 0x0C7, 0x0BD, "unnamed actor; events 10139 in 2010, 10214 today"),
-        (244, 0x0C8, 0x0BE, "unnamed actor; events 10139 in 2010, 10214 today"),
-        (244, 0x0C9, 0x0BF, "unnamed actor; events 10139 in 2010, 10214 today"),
-        (244, 0x0CA, 0x0C0, "unnamed actor; events 10139 in 2010, 10214 today"),
-# Kept only in the saved entity_map.bin: the hints pass skips occupied slots, so these can't be HINTS lines.
-#       (244, 0x09C, 0x092, "unnamed actor; events 10061/10062 in 2010, 10061/10206 today"),   # unmapped; older index held by another NPC in the loaded map
-#       (244, 0x09D, 0x093, "unnamed actor; events 10061/10062 in 2010, 10061/10062 today"),   # was 0x092; slot already mapped
-#       (244, 0x09E, 0x094, "unnamed actor; events 10061/10062 in 2010, 10061/10062 today"),   # was 0x093; slot already mapped
-#       (244, 0x0CB, 0x0C1, "unnamed actor; events 10139/10151 in 2010, 10151/10209/10210/10211/10214 today"),   # unmapped; older index held by another NPC in the loaded map
-#       (244, 0x0D5, 0x0CB, "unnamed actor; events 10139/10151 in 2010, 10139/10151/10209/10211/10215 today"),   # was 0x0C1; slot already mapped
 
-    ],
-}
+def load_hints(version):
+    """The version's corrections as (zone, today's index, older index, why). Those marked replace are left out: this
+    pass only fills free slots. build_from_packs.py applies them all."""
+    return [
+        (c["zone"], c["today"], c["older"], c["why"])
+        for c in corrections.load(version)
+        if not c.get("replace")
+    ]
 
 
 def apply_hints(zones, hints):
@@ -186,7 +121,9 @@ def suggest(zones, hints):
                     "  [hinted]" if (zone, j) in hinted else "",
                 )
             )
-    print("%d candidate(s); check each by hand before adding it to HINTS" % found)
+    print(
+        "%d candidate(s); check each by hand before adding it to corrections/" % found
+    )
 
 
 def main():
@@ -195,7 +132,7 @@ def main():
         if len(args) != 3:
             raise SystemExit(__doc__)
         version, src = args[1], args[2]
-        suggest(read_map(src), HINTS.get(version, []))
+        suggest(read_map(src), load_hints(version))
         return
 
     if len(args) not in (2, 3):
@@ -204,8 +141,8 @@ def main():
     dst = args[2] if len(args) == 3 else None
 
     zones = read_map(src)
-    hints = HINTS.get(version)
-    if hints is None:
+    hints = load_hints(version)
+    if not hints:
         print("no hints for version %s; map unchanged" % version)
     else:
         print("%d hint(s) applied" % apply_hints(zones, hints))
