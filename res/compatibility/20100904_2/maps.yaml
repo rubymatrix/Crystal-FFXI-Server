@@ -1,0 +1,27 @@
+# Where this client version's id maps came from, and a checksum of each. The server refuses logins from this client
+# version if a map doesn't match. After changing a map, run: python tools/compat/maps_yaml.py 20100904_2
+format_version: 1
+client_version: "20100904_2"
+data_version: "20100904_2"
+source: "Built from a PS2 install by build_maps.sh, then edited by hand. Which install is not recorded."
+maps:
+  dialog_map.bin:
+    size: 4647896
+    sha256: "ade78e1773a3c2c8b35d81ab676dc9008ac415a404572221af8cc050a5e3a0fa"
+    zones: 243
+  entity_map.bin:
+    size: 218022
+    sha256: "70afc252d69b93e439092769bedfd4dd3b2ce2307f8a239eb32949faf0fc2956"
+    zones: 256
+  events.bin:
+    size: 45054
+    sha256: "d361795a0bbb4890498de67416e5b23b00a0836db1406d5608bf77bb50a9d068"
+    zones: 255
+  cutscene_map.bin:
+    size: 65808
+    sha256: "fc1abe6a964e9af00c69476be6ae96100bad132fd642cb006b979beae07066e9"
+    zones: 200
+  items.bin:
+    size: 8200
+    sha256: "db93fc7fad298464ef6fce1186ee7993f0bbcda36094ab53234ca8b6bd5c1f22"
+    items: 12392

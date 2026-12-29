@@ -2,7 +2,7 @@
 
     python build_from_packs.py <older pack> <today's pack> <version> <out folder> [--jobs N]
 
-Writes the .bin files and report.json to <out folder>. report.json lists every value that differs from
+Writes the .bin files, maps.yaml and report.json to <out folder>. report.json lists every value that differs from
 res/compatibility/<version>/. The shipped files are never touched: read the report first, then copy what is wanted.
 
 The matching rules are those of dialog_map.py, entity_map.py, entity_map_suffix.py, event_map.py, item_map.py and
@@ -20,23 +20,19 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import corrections
+import maps_yaml
 from align import align
 from content_pack import Pack, PackError
 from cutscene_map import actors_by_event, zone_values
 from entity_map_suffix import SUFFIX
+from maps_yaml import MAGIC
 
 NONE = 0xFFFF
 REPORT_VERSION = 1
+BUILDER_VERSION = 1  # raise it when a change to the rules changes the maps
 SHIPPED = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "../../res/compatibility"
 )
-MAGIC = {
-    "dialog_map.bin": b"PS2DLG01",
-    "entity_map.bin": b"PS2ENT01",
-    "events.bin": b"PS2EVT01",
-    "cutscene_map.bin": b"PS2CUT01",
-    "items.bin": b"PS2ITM01",
-}
 ZONES = 300  # the files above this are not zones; only their event numbers are kept
 
 
@@ -318,7 +314,8 @@ def main():
     if os.path.normcase(out + os.sep).startswith(os.path.normcase(shipped + os.sep)):
         parser.error("the out folder can't be inside res/compatibility")
     os.makedirs(out, exist_ok=True)
-    for name in [*MAGIC, "report.json"]:  # never leave an older run's files behind
+    # never leave an older run's files behind
+    for name in [*MAGIC, "maps.yaml", "report.json"]:
         if os.path.exists(os.path.join(out, name)):
             os.remove(os.path.join(out, name))
 
@@ -340,6 +337,14 @@ def main():
                 f.write(raw)
             path = os.path.join(shipped, args.version, name)
             report["maps"][name] = compare(name, {"raw": raw, "shipped": path})
+        info = {
+            "client_version": args.version,
+            "data_version": report["older_pack"]["client_version"],
+            "source": "Built from two content packs by build_from_packs.py %d."
+            % BUILDER_VERSION,
+            "packs": {"older": report["older_pack"], "today": report["today_pack"]},
+        }
+        maps_yaml.write(out, info, built)
     with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     if report["errors"]:

@@ -28,6 +28,19 @@ if [[ -n "$price_checker_output" ]]; then
     echo
 fi
 
+id_maps_output=$(python tools/compat/maps_yaml.py --check 2>&1 || true)
+if [[ -n "$id_maps_output" ]]; then
+    if ! $any_issues; then
+        echo "## :x: General Checks Failed"
+        any_issues=true
+    fi
+    echo "### Id Map Errors:"
+    echo '```'
+    echo "$id_maps_output"
+    echo '```'
+    echo
+fi
+
 if [[ $# -gt 0 ]]; then
     targets=("$@")
     general_output=""

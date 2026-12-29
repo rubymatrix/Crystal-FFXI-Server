@@ -65,7 +65,8 @@ Download the latest version from the website or check your package manager.
 ## Console Id Maps
 `sh compat/build_maps.sh <older install root> <cache tag> <version> [high shift]`  
 `python compat/entity_map_suffix.py <in entity_map.bin> [<out entity_map.bin>]`  
-`python compat/build_from_packs.py <older pack> <today's pack> <version> <out folder>`
+`python compat/build_from_packs.py <older pack> <today's pack> <version> <out folder>`  
+`python compat/maps_yaml.py <version> | --check`
 
 These build the `res/compatibility/<version>/*.bin` files that translate ids for older console clients (the 2010 PS2 build):
 dialog lines, NPC indices, events and items. They need the older install (`XI_OLD`) and a current one (`XI_PC`) on
