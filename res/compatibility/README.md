@@ -104,6 +104,9 @@ the values mean.
   - **Finding candidates**: `python entity_map_hints.py --suggest <version> <entity_map.bin>` (with `XI_OLD` and
     `XI_OLD_HIGH_SHIFT` set) lists unmapped 2010 event actors whose neighbours both map with the same offset onto a
     free index of today. It only prints them: the rule also finds wrong pairs, so check each one before adding it.
+  - **Moving one**: NPCs that share a name are paired in list order, so an older index can land on the wrong copy, such
+    as a cutscene double instead of the shopkeeper. The `MOVES` table in the same script hands it to the right one:
+    `(zone, today's index that has it, today's index that should, older index, why)`.
 
 ### `events.bin`: events the 2010 client has
 

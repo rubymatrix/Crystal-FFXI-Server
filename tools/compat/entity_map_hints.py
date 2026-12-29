@@ -9,6 +9,9 @@ Each hint below was checked by hand and says why. A hint fills a slot only if to
 index of today maps to that older index; otherwise it is skipped with a warning, so a better alignment wins and a
 stale hint shows up in the build output. build_maps.sh runs this right after entity_map.py.
 
+MOVES is for the other mistake: NPCs that share a name are paired in list order, so when today has more of them the
+older index can land on the wrong one. A move hands it to the right one, and only if the map still has the wrong pair.
+
     python entity_map_hints.py <version> <entity_map.bin in> [<entity_map.bin out>]     (no out = preview only)
     python entity_map_hints.py --suggest <version> <entity_map.bin in>
 
@@ -101,6 +104,34 @@ HINTS = {
 
     ],
 }
+
+# version -> [(zone, today's index that has it, today's index that should, older index, why)]
+MOVES = {
+    "20100904_2": [
+        # Today each Mog House has one more event moogle in front of the moogle that lives there.
+        (244, 0x073, 0x077, 0x06E, "Upper Jeuno's Mog House moogle"),
+        (245, 0x0A2, 0x0A6, 0x09E, "Lower Jeuno's Mog House moogle"),
+        (246, 0x06E, 0x072, 0x06A, "Port Jeuno's Mog House moogle"),
+    ],
+}
+
+
+def apply_moves(zones, moves):
+    """Hand older indexes to the right NPC of today. Returns the number of pairs moved."""
+    by_zone = dict(zones)
+    moved = 0
+    for zone, wrong, right, old, why in moves:
+        m = by_zone.get(zone, [])
+        if max(wrong, right) >= len(m) or m[wrong] != old or m[right] != NONE:
+            print(
+                "zone %3d: move of older %#05x to %#05x skipped, the map no longer has the wrong pair"
+                % (zone, old, right)
+            )
+            continue
+        m[wrong], m[right] = NONE, old
+        moved += 1
+        print("zone %3d: older %#05x moved from today %#05x to %#05x (%s)" % (zone, old, wrong, right, why))
+    return moved
 
 
 def apply_hints(zones, hints):
@@ -209,6 +240,7 @@ def main():
         print("no hints for version %s; map unchanged" % version)
     else:
         print("%d hint(s) applied" % apply_hints(zones, hints))
+    print("%d pair(s) moved" % apply_moves(zones, MOVES.get(version, [])))
     if dst:
         write_map(dst, zones)
         print("wrote", dst)

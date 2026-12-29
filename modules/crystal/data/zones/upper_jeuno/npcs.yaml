@@ -22,6 +22,10 @@ npcs:
     status:   disappear
     widescan: false
 
+  17776755: # Moogle
+    status:   disappear
+    widescan: false
+
   17776756: # Moogle
     status:   disappear
     widescan: false
@@ -31,10 +35,6 @@ npcs:
     widescan: false
 
   17776758: # Moogle
-    status:   disappear
-    widescan: false
-
-  17776759: # Moogle
     status:   disappear
     widescan: false
 
