@@ -37,7 +37,8 @@
 namespace
 {
 
-constexpr uint32 MinTestCharId = 20000000;
+// Above the ids of NPCs (0x01000000 to 0x01FFFFFF). The legacy translators take an id in there for an NPC's.
+constexpr uint32 MinTestCharId = 40000000;
 constexpr uint32 MinTestAccId  = 20000000;
 
 std::vector<std::string> charIdTables = {
