@@ -91,6 +91,7 @@ struct Tables
         s2c[0x05A] = { U(0x04), U(0x08), A(0x0C), A(0x0E) }; // MOTIONMES
         s2c[0x05B] = { U(0x10), A(0x14) };                   // WPOS
         s2c[0x065] = { U(0x10), A(0x14) };                   // WPOS2
+        s2c[0x0BF] = { A(0x0C) };                            // REGISTRATION: the door the player asked to enter
         s2c[0x0D2] = { U(0x08), A(0x12) };                   // TROPHY_LIST: the mob that dropped the item
         s2c[0x0F4] = { A(0x04) };                            // TRACKING_LIST: widescan
         s2c[0x0F5] = { A(0x12) };                            // TRACKING_POS
