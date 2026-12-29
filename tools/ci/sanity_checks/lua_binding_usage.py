@@ -134,6 +134,41 @@ def main():
     function_names.append("onInstanceComplete")
     function_names.append("onLockboxOpen")
 
+    # Lua strings and files
+    function_names.append("byte")
+    function_names.append("close")
+    function_names.append("lines")
+    function_names.append("lower")
+    function_names.append("read")
+    function_names.append("write")
+
+    # The event tester, defined in scripts/tests/client_events/
+    function_names.append("accept")
+    function_names.append("actual")
+    function_names.append("advance")
+    function_names.append("after")
+    function_names.append("ask")
+    function_names.append("beat")
+    function_names.append("change")
+    function_names.append("enterMogHouse")
+    function_names.append("entity")
+    function_names.append("gift")
+    function_names.append("instance")
+    function_names.append("lacking")
+    function_names.append("load")
+    function_names.append("missing")
+    function_names.append("mission")
+    function_names.append("note")
+    function_names.append("obtain")
+    function_names.append("play")
+    function_names.append("receive")
+    function_names.append("recover")
+    function_names.append("report")
+    function_names.append("talk")
+    function_names.append("trade")
+    function_names.append("try")
+    function_names.append("walk")
+
     # root_dir needs a trailing slash (i.e. /root/dir/)
     for filename in glob.iglob("./scripts/" + "**/*.lua", recursive=True):
         if os.path.isfile(filename):
