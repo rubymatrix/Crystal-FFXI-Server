@@ -10,8 +10,8 @@ generated on a machine that has both installs (`tools/compat/`) and read by the 
 
 | File | Magic | Kind | Maps | Shipped `20100904_2` |
 |---|---|---|---|---|
-| `dialog_map.bin` | `PS2DLG01` | per-zone table | today's dialog line → 2010 line | 4,647,896 B, 243 zones |
-| `entity_map.bin` | `PS2ENT01` | per-zone table | today's static entity index → 2010 index (and back) | 218,022 B, 256 zones |
+| `dialog_map.bin` | `PS2DLG01` | per-zone table | today's dialog line → 2010 line | 4,647,962 B, 243 zones |
+| `entity_map.bin` | `PS2ENT01` | per-zone table | today's static entity index → 2010 index (and back) | 213,428 B, 243 zones |
 | `events.bin` | `PS2EVT01` | per-zone set | the event numbers each zone's 2010 event files carry | 45,054 B, 255 zones |
 | `cutscene_map.bin` | `PS2CUT01` | per-zone lists | 2010 event → the actors it uses (2010 indexes) | 65,808 B, 200 zones |
 | `items.bin` | `PS2ITM01` | bitset | the item ids the 2010 install has | 8,200 B |
@@ -49,8 +49,8 @@ Total size is `12 + sum(6 + 2*n)`. Records are not padded and zones are listed i
 shipped `entity_map.bin`:
 
 ```
-50 53 32 45 4e 54 30 31  00 01 00 00  | 00 00  00 01 00 00  ... values
-"PS2ENT01"               256 zones    | zone 0, n = 1      ...
+50 53 32 45 4e 54 30 31  f3 00 00 00  | 01 00  2d 00 00 00  ... values
+"PS2ENT01"               243 zones    | zone 1, n = 45     ...
 ```
 
 The loader reads each record into `std::unordered_map<zone, vector<u16>>`. The four files differ in what the index and
@@ -66,7 +66,7 @@ the values mean.
   `console_s2c_1c.cpp`) then drops the packet instead of showing the wrong text.
 - **`hasZone(zone)`** is true when the zone has a record here, which is how the server knows the install has that
   zone's dialog at all.
-- **Coverage**: 243 zones, ids 1..252, 2,323,213 entries of which 1,941,652 are mapped (the largest zone table has 19,411
+- **Coverage**: 243 zones, ids 1..252, 2,323,246 entries of which 1,946,665 are mapped (the largest zone table has 19,413
   lines).
 - **Generator**: `tools/compat/dialog_map.py`. It aligns the two line lists in order (`align.py`, `difflib.SequenceMatcher`),
   then falls back to an exact text match for lines the alignment missed.
@@ -84,7 +84,7 @@ the values mean.
   0x016, 0x01A, 0x05B). An entity with no counterpart makes the translator drop the packet. In the other direction a
   client request for a 2010 index that nothing maps to is dropped too, which is what stalls the client if it needs
   that actor (see the Home Point note below).
-- **Coverage**: 256 zones (ids 0..255), 108,237 entries of which 83,435 are mapped (the largest zone has 1,015 entries).
+- **Coverage**: 243 zones (ids 1..252), 105,979 entries of which 83,494 are mapped (the largest zone has 1,015 entries).
   Example, zone 232 (Port San d'Oria): `[0x55] = 0x55`, `[0x56] = 0x56` (Home Point #1, added by the suffix pass),
   `[0x57] = 0xFFFF` (Home Point #2, no 2010 equivalent), `[0x5B] = 0x57`.
 - **`hasZoneData(zone)`** is true if the zone has a record in `dialog_map.bin` or `entity_map.bin`. When both files are
@@ -148,7 +148,7 @@ offset  size    field
 ```
 
 - A set bit means the 2010 install has a real record for that item (a name other than the `.` placeholder). The shipped
-  file has 12,392 items.
+  file has 12,390 items.
 - **Server use**: `IdMaps::hasItem(id)`. Items the client lacks are kept away from it. Item `0` and `0xFFFF` (gil) are always
   allowed by the code; the generator also sets the bit for gil. Without the file every item is allowed.
 - **Generator**: `tools/compat/item_map.py`. It reads the item DATs (0xC00-byte records, bytes rotated by 5, `u32` id first) from
@@ -202,7 +202,13 @@ python entity_map_hints.py <version> <in entity_map.bin> [<out entity_map.bin>]
 XI_OLD=<older install root> XI_OLD_HIGH_SHIFT=1320 python entity_map_suffix.py <in entity_map.bin> [<out entity_map.bin>]
 ```
 
-**Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `tools/compat/corrections/<version>.yaml` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`), then `python maps_yaml.py <version>`. The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
+**The shipped `20100904_2` maps are built from content packs**, as described below, so don't regenerate them with these
+scripts. The older set was made from an install nobody recorded. Two parts of it live on through the `keep` list: the
+cutscene tables of seven Treasures of Aht Urhgan zones, whose files in our install come from an older update, and the
+NPC table of zone 183. The PC maps are still the older set.
+
+To add an NPC pair, put it in `tools/compat/corrections/<version>.yaml` and build again. The Crystal module's NPC lists
+follow `entity_map.bin`, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
 
 ### From content packs
 
@@ -258,7 +264,7 @@ entities = read_zone_table('entity_map.bin', b'PS2ENT01')
 print(entities[232][0x56])          # 86: Port San d'Oria, Home Point #1 -> 2010 index 0x56
 ```
 
-Expected values for the shipped `20100904_2` set: `dialog_map.bin` 243 zones, `entity_map.bin` 256, `events.bin` 255,
+Expected values for the shipped `20100904_2` set: `dialog_map.bin` 243 zones, `entity_map.bin` 243, `events.bin` 255,
 `cutscene_map.bin` 200, and an `items.bin` of exactly 8,200 bytes.
 
 ## Adding another client version

@@ -3,16 +3,29 @@
 format_version: 1
 client_version: "20100904_2"
 data_version: "20100904_2"
-source: "Built from a PS2 install by build_maps.sh, then edited by hand. Which install is not recorded."
+source: "Built from two content packs by build_from_packs.py 2."
+packs:
+  older:
+    client: "ps2-2010"
+    client_version: "20100904_2"
+    tool: "tools/contentpack 1.2"
+    layout_tested: true
+    manifest_sha256: "94fe61d60b05f099b52dc01c896d49d16210094a940c21df5456d741b10f65c8"
+  today:
+    client: "pc-current"
+    client_version: "encrypted 93d1f53dc7021e030368992fdb33a909"
+    tool: "Crystal Content Explorer 0.2.0"
+    layout_tested: false
+    manifest_sha256: "d6b7f42062b579473ff56b1acaaf46a3784a9534a8f8d3f0a05340368a8d1011"
 maps:
   dialog_map.bin:
-    size: 4647896
-    sha256: "ade78e1773a3c2c8b35d81ab676dc9008ac415a404572221af8cc050a5e3a0fa"
+    size: 4647962
+    sha256: "a0d14fe32691540e371d337d10a8d760e2711fb420901db4a9ec03ed0e7a1b15"
     zones: 243
   entity_map.bin:
-    size: 218022
-    sha256: "70afc252d69b93e439092769bedfd4dd3b2ce2307f8a239eb32949faf0fc2956"
-    zones: 256
+    size: 213428
+    sha256: "c9d5aa594e90303101f91677e3763b323189a9f584e76ccc2f75ab17f7fdc045"
+    zones: 243
   events.bin:
     size: 45054
     sha256: "d361795a0bbb4890498de67416e5b23b00a0836db1406d5608bf77bb50a9d068"
@@ -23,5 +36,5 @@ maps:
     zones: 200
   items.bin:
     size: 8200
-    sha256: "db93fc7fad298464ef6fce1186ee7993f0bbcda36094ab53234ca8b6bd5c1f22"
-    items: 12392
+    sha256: "1b66600faad75246b24d00ce6ca5bf0bcfb9627527fb3e2735e067c71a0d1204"
+    items: 12390
