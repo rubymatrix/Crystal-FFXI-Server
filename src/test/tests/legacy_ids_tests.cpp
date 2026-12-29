@@ -32,7 +32,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -245,6 +247,46 @@ TEST_CASE("legacy ids: titles", "[compatibility]")
         CHECK(client.get(other) == Result::Rewritten);
         CHECK(other.ref<uint32>(0x90) == legacy);
     }
+}
+
+TEST_CASE("legacy ids: status icons", "[compatibility]")
+{
+    Client client;
+
+    CBasicPacket packet;
+    setup(packet, 0x037, 0x5C);
+    std::fill_n(static_cast<uint8*>(packet) + 0x04, 32, uint8{ 0xFF });
+
+    // Protect, a Boost that is new, Embrava, Enlight and a Geomancer effect
+    const uint16 icons[] = { 40, 549, 228, 274, 612 };
+    uint64       high    = 0;
+    for (size_t i = 0; i < std::size(icons); ++i)
+    {
+        packet.ref<uint8>(0x04 + i) = static_cast<uint8>(icons[i] & 0xFF);
+        high |= static_cast<uint64>(icons[i] >> 8) << (i * 2);
+    }
+    packet.ref<uint64>(0x4C) = high;
+
+    CHECK(client.get(packet) == Result::Rewritten);
+    CHECK(packet.ref<uint8>(0x04) == 40);
+    CHECK(packet.ref<uint8>(0x05) == 91);
+    CHECK(packet.ref<uint8>(0x06) == 0xFF);
+    CHECK(packet.ref<uint8>(0x07) == (274 & 0xFF));
+    CHECK(packet.ref<uint8>(0x08) == 0xFF);
+    CHECK(packet.ref<uint8>(0x09) == 0xFF);
+    CHECK(packet.ref<uint32>(0x4C) == 1u << 3);
+}
+
+TEST_CASE("legacy ids: cancelling a status effect", "[compatibility]")
+{
+    const auto& maps = profile("20100904_2")->maps();
+
+    // Attack Boost is 91, and the newer 549 is shown as 91
+    CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 40, 91 }) == 91);
+    CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 549, 91 }) == 91);
+    CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 40, 0, 549 }) == 549);
+    CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 40 }) == 91);
+    CHECK(maps.statusIconFromOld(91, std::vector<uint16>{}) == 91);
 }
 
 TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compatibility]")

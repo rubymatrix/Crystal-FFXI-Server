@@ -26,8 +26,10 @@
 #include "event_info.h"
 #include "lua/luautils.h"
 #include "map_session.h"
+#include "status_effect_container.h"
 
 #include <algorithm>
+#include <vector>
 
 namespace compatibility::legacy
 {
@@ -344,6 +346,34 @@ auto lsMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     return Result::Rewritten;
 }
 
+// 0x0F1 - BUFFCANCEL
+// A newer effect shows the icon of an older one on legacy clients, and they ask to cancel that icon.
+// If the player has no effect with it, the effect that was shown with it is cancelled.
+auto buffCancel(MapSession* PSession, CBasicPacket& packet) -> Result
+{
+    auto* PChar = PSession->PChar.get();
+    if (!PChar)
+    {
+        return Result::Pass;
+    }
+
+    std::vector<uint16> active;
+    PChar->StatusEffectContainer->ForEachEffect([&](const CStatusEffect& effect)
+                                                {
+                                                    active.push_back(effect.GetIcon());
+                                                });
+
+    auto&      icon  = packet.ref<uint16>(0x04);
+    const auto today = ids::statusIconFromClient(icon, active);
+    if (today == icon)
+    {
+        return Result::Pass;
+    }
+
+    icon = today;
+    return Result::Rewritten;
+}
+
 // 0x0FA - MYROOM_LAYOUT
 // Legacy clients have no container or floor fields. Furniture is in the Mog Safe,
 // and the legacy Mog House has one floor.
@@ -450,6 +480,7 @@ void registerC2S(compatibility::Protocol& p)
     p.c2s(0x0E1, &lsMessage);
     p.c2s(0x0E2, &lsMessage);
     p.c2s(0x0E4, &lsMessage);
+    p.c2s(0x0F1, &buffCancel);
     p.c2s(0x0FA, &myroomLayout);
     p.c2s(0x0FB, &myroomItem);
     p.c2s(0x0FC, &myroomPlantAdd);

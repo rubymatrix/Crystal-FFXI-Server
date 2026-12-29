@@ -54,3 +54,7 @@ maps:
     size: 1616
     sha256: "8fbf861f18849cfb552009c056aa64446a5587e9ac9d554c921f586b2cbea8e5"
     ids: 400
+  status_icons.bin:
+    size: 424
+    sha256: "aae32e529418cf2dcda927c7edc69c55803fac7516afe09f30dae84cdceefdbf"
+    ids: 102

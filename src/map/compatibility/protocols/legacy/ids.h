@@ -46,6 +46,10 @@ auto hasEvent(uint16 zoneId, uint16 eventId) -> bool;
 auto battleMessage(uint16 messageNum) -> std::optional<uint16>;
 auto systemMessage(uint16 messageNum) -> std::optional<uint16>;
 auto title(uint16 titleId) -> std::optional<uint16>;
+auto statusIcon(uint16 icon) -> std::optional<uint16>;
+
+// The icon a legacy client means, given the icons of the effects the player has
+auto statusIconFromClient(uint16 icon, std::span<const uint16> active) -> uint16;
 
 // The skill in a battle message: below 256 a weapon skill, from there on a monster's move.
 // A move that legacy clients don't have becomes 0, which has no name.

@@ -162,3 +162,7 @@ substitutes:
      why: "only says the ability was used, not that enmity went down"}
   - {map: battle_messages.bin, today: 747, older: 185,
      why: "has the damage, without the Magic Burst"}
+  - {map: status_icons.bin, today: 540, older: 3,
+     why: "poison; the Japanese name differs"}
+  - {map: status_icons.bin, today: 581, older: 265,
+     why: "Flurry; the Japanese name differs"}

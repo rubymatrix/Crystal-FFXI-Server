@@ -131,6 +131,16 @@ auto title(const uint16 titleId) -> std::optional<uint16>
     return maps().title(titleId);
 }
 
+auto statusIcon(const uint16 icon) -> std::optional<uint16>
+{
+    return maps().statusIcon(icon);
+}
+
+auto statusIconFromClient(const uint16 icon, const std::span<const uint16> active) -> uint16
+{
+    return maps().statusIconFromOld(icon, active);
+}
+
 auto skillName(const uint32 skillId) -> uint32
 {
     constexpr uint32 kFirstMove = 0x100;

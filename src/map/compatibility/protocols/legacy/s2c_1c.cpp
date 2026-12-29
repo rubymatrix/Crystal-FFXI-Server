@@ -66,6 +66,9 @@ constexpr uint16 kSkillMessages[] = {
 };
 // clang-format on
 
+// An empty slot in the status icon list
+constexpr uint16 kNoIcon = 0xFF;
+
 // Legacy clients have no "Incredibly Easy Prey", so their tier table is one entry shorter.
 constexpr uint16 kCheckMessageFirst       = 170;
 constexpr uint16 kCheckMessageLast        = 178;
@@ -407,7 +410,7 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 
 // 0x037 - GP_SERV_SERVERSTATUS
 // Legacy clients have 1 high bit per status icon instead of 2, and nothing after it.
-// Effects that need the second bit don't exist on legacy clients, so their icons are cleared.
+// Newer effects get the icon of the same effect on legacy clients. Icons without one are cleared.
 auto serverStatus(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
     Rewrite rw(packet);
@@ -416,15 +419,20 @@ auto serverStatus(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     uint32       bits1 = 0;
     for (uint8 i = 0; i < 32; ++i)
     {
-        const auto hi = static_cast<uint8>((bits2 >> (i * 2)) & 3);
-        if (hi > 1)
+        const auto icon = static_cast<uint16>((((bits2 >> (i * 2)) & 3) << 8) | rw.in<uint8>(0x04 + i));
+        if (icon == kNoIcon)
+        {
+            continue;
+        }
+
+        const auto legacy = ids::statusIcon(icon);
+        if (!legacy || *legacy > 0x1FF)
         {
             rw.out<uint8>(0x04 + i, 0xFF);
+            continue;
         }
-        else if (hi == 1)
-        {
-            bits1 |= 1u << i;
-        }
+        rw.out<uint8>(0x04 + i, static_cast<uint8>(*legacy & 0xFF));
+        bits1 |= static_cast<uint32>(*legacy >> 8) << i;
     }
 
     // Byte 0x38 is sent as is. Its New Adventurer and Mentor bits set the same icons the 0x00D does,

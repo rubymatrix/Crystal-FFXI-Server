@@ -19,6 +19,7 @@ generated on a machine that has both installs (`tools/compat/`) and read by the 
 | `system_messages.bin` | `PS2SYS01` | id table | today's system message → 2010 message | 20 B, 1 id |
 | `titles.bin` | `PS2TTL01` | id table | today's title → 2010 title | 256 B, 60 ids |
 | `monster_moves.bin` | `PS2MOV01` | id table | today's monster move name → 2010 name | 1,616 B, 400 ids |
+| `status_icons.bin` | `PS2ICN01` | id table | today's status icon → 2010 icon | 424 B, 102 ids |
 
 `maps.yaml` beside them says where the maps came from and holds the size and SHA-256 of each. If a map is missing,
 damaged or doesn't match `maps.yaml`, the server still runs, but the map server refuses logins from that client version:
@@ -179,8 +180,10 @@ it is `limit` or higher. `0xFFFF` as the other id also means it doesn't exist th
 | `system_messages.bin` | 0x009, 0x053 | the packet is dropped |
 | `titles.bin` | 0x061, 0x0CA | title 0 |
 | `monster_moves.bin` | the move a battle message names (0x028, 0x029, 0x02D) | skill 0, which has no name |
+| `status_icons.bin` | 0x037, and 0x0F1 back | the icon is cleared |
 
 - A monster move's id here is the server's mob skill id less 256. Lower skill ids are weapon skills.
+- Status names inside battle messages come from another table, which is the same in both clients.
 - **Generator**: `tools/compat/id_tables.py`, run by `build_from_packs.py`. It needs both the English and the Japanese text
   to match before it pairs two ids. `corrections/<version>.yaml` has a `substitutes` list for messages that have
   something close in the older client, such as "resists the spell" for "completely resists the spell".
