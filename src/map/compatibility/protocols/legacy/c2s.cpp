@@ -21,6 +21,7 @@
 
 #include "groups.h"
 #include "ids.h"
+#include "phrases.h"
 
 #include "entities/char_entity.h"
 #include "event_info.h"
@@ -247,14 +248,17 @@ auto guildBuy(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 
 // 0x0B5 - CHAT_STD
 // Legacy clients allow longer text. It's cut to today's maximum.
+// Auto-translate phrases are changed to today's.
 auto chatStd(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
-    return clampText(packet, 0x88);
+    const auto cut = clampText(packet, 0x88);
+    return combine(cut, phrasesFromClient(packet, 0x06, 128));
 }
 
 // 0x0B6 - CHAT_NAME
 // In a legacy client's tell, the name and message start one byte earlier than today.
 // They're moved, the first byte is set to 3 as today's server requires, and the message is cut to today's maximum.
+// Auto-translate phrases are changed to today's.
 auto chatName(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
     constexpr size_t kMaxSize = 0x98; // 0x15 + 128, rounded up
@@ -278,6 +282,7 @@ auto chatName(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     {
         rw.out<uint8>(kMaxSize - 1, 0);
     }
+    phrasesFromClient(packet, 0x15, mesLen);
     return Result::Rewritten;
 }
 
@@ -343,7 +348,15 @@ auto lsMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     rw.move(0x06, 0x0A, 2);
     rw.move(0x08, 0x0C, 4);
     rw.move(0x0C, 0x10, 128);
+    phrasesFromClient(packet, 0x10, 128);
     return Result::Rewritten;
+}
+
+// 0x0DE - INSPECT_MESSAGE
+// Auto-translate phrases in the bazaar comment are changed to today's.
+auto inspectMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
+{
+    return phrasesFromClient(packet, 0x04, 123);
 }
 
 // 0x0F1 - BUFFCANCEL
@@ -477,6 +490,7 @@ void registerC2S(compatibility::Protocol& p)
     p.c2s(0x0C3, &groupComlinkMake);
     p.c2s(0x0C4, &groupComlinkActive);
     p.c2s(0x0DD, &equipInspect);
+    p.c2s(0x0DE, &inspectMessage);
     p.c2s(0x0E1, &lsMessage);
     p.c2s(0x0E2, &lsMessage);
     p.c2s(0x0E4, &lsMessage);

@@ -153,6 +153,16 @@ auto skillName(const uint32 skillId) -> uint32
     return move ? kFirstMove + *move : 0;
 }
 
+auto phraseToClient(const uint16 phrase) -> std::optional<uint16>
+{
+    return maps().phraseToOld(phrase);
+}
+
+auto phraseFromClient(const uint16 phrase) -> std::optional<uint16>
+{
+    return maps().phraseFromOld(phrase);
+}
+
 auto homePointEvent(const uint16 zoneId) -> std::optional<uint16>
 {
     if (maps().hasEvent(zoneId, kHomePointEvent))

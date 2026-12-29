@@ -25,6 +25,7 @@
 
 #include "groups.h"
 #include "ids.h"
+#include "phrases.h"
 
 #include "map_session.h"
 
@@ -198,16 +199,19 @@ auto equipInspect(MapSession*, CBasicPacket& packet) -> Result
 
 // 0x0CA - GP_SERV_COMMAND_INSPECT_MESSAGE
 // Some titles have another number on legacy clients. One they don't have is sent as title 0.
+// Auto-translate phrases in the bazaar comment are changed to the client's.
 auto inspectMessage(MapSession*, CBasicPacket& packet) -> Result
 {
     auto& title = packet.ref<uint32>(0x90);
     title       = title < kTitleCount ? ids::title(static_cast<uint16>(title)).value_or(0) : 0;
 
+    phrasesToClient(packet, 0x04, 123);
     return Result::Rewritten;
 }
 
 // 0x0CC - GP_SERV_COMMAND_LINKSHELL_MESSAGE
 // Legacy clients have one linkshell. Messages for Linkshell 2 are dropped, or they would show them as their own.
+// Auto-translate phrases are changed to the client's.
 auto linkshellMessage(MapSession*, CBasicPacket& packet) -> Result
 {
     if (((packet.ref<uint8>(0x05) >> 6) & 3) != 0)
@@ -215,7 +219,7 @@ auto linkshellMessage(MapSession*, CBasicPacket& packet) -> Result
         return Result::Drop;
     }
 
-    return Result::Pass;
+    return phrasesToClient(packet, 0x08, 128);
 }
 
 // 0x0D2 - GP_SERV_TROPHY_LIST

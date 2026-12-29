@@ -21,6 +21,7 @@
 
 #include "groups.h"
 #include "ids.h"
+#include "phrases.h"
 
 #include "compatibility/cutscene.h"
 #include "entities/char_entity.h"
@@ -293,6 +294,7 @@ auto chatStd(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     rw.move(0x08, 0x05, 15);
     rw.out<uint8>(0x14, kind);
     rw.move(0x17, 0x15, mesLen);
+    phrasesToClient(packet, 0x15, mesLen);
 
     return Result::Rewritten;
 }

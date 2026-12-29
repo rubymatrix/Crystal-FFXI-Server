@@ -55,6 +55,10 @@ auto statusIconFromClient(uint16 icon, std::span<const uint16> active) -> uint16
 // A move that legacy clients don't have becomes 0, which has no name.
 auto skillName(uint32 skillId) -> uint32;
 
+// Auto-translate phrases, as group << 8 | number
+auto phraseToClient(uint16 phrase) -> std::optional<uint16>;
+auto phraseFromClient(uint16 phrase) -> std::optional<uint16>;
+
 // legacy map vendor utils
 struct MapOption
 {

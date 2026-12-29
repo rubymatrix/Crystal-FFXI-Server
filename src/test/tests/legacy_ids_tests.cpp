@@ -33,6 +33,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -86,6 +87,22 @@ void setup(CBasicPacket& packet, const uint16 id, const size_t size)
 {
     packet.setType(id);
     packet.setSize(size);
+}
+
+void setText(CBasicPacket& packet, const size_t offset, const std::string_view text)
+{
+    std::copy(text.begin(), text.end(), static_cast<uint8*>(packet) + offset);
+}
+
+auto getText(CBasicPacket& packet, const size_t offset) -> std::string
+{
+    return reinterpret_cast<const char*>(static_cast<uint8*>(packet) + offset);
+}
+
+// An auto-translate phrase in English, as it is in a text
+auto phrase(const uint8 group, const uint8 number) -> std::string
+{
+    return { '\xFD', 2, 2, static_cast<char>(group), static_cast<char>(number), '\xFD' };
 }
 
 // Reads a legacy BATTLE2 packet
@@ -287,6 +304,66 @@ TEST_CASE("legacy ids: cancelling a status effect", "[compatibility]")
     CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 40, 0, 549 }) == 549);
     CHECK(maps.statusIconFromOld(91, std::vector<uint16>{ 40 }) == 91);
     CHECK(maps.statusIconFromOld(91, std::vector<uint16>{}) == 91);
+}
+
+TEST_CASE("legacy ids: auto-translate", "[compatibility]")
+{
+    Client client;
+
+    // 1/1 is the same in both clients, today's 13/149 is new, and the older 8/89 is something else today.
+    const auto same = phrase(1, 1);
+
+    SECTION("chat to the client")
+    {
+        CBasicPacket packet;
+        const auto   text = "a" + same + phrase(13, 149) + "b" + phrase(13, 149) + "c";
+        setup(packet, 0x017, 0x17 + text.size() + 1);
+        setText(packet, 0x17, text);
+        CHECK(client.get(packet) == Result::Rewritten);
+        CHECK(getText(packet, 0x15) == "a" + same + "[?]b[?]c");
+    }
+
+    SECTION("chat from the client")
+    {
+        CBasicPacket packet;
+        const auto   text = same + phrase(8, 89) + "!";
+        setup(packet, 0x0B5, 0x06 + text.size() + 1);
+        setText(packet, 0x06, text);
+        CHECK(client.send(packet) == Result::Rewritten);
+        CHECK(getText(packet, 0x06) == same + "[?]!");
+    }
+
+    SECTION("a tell from the client")
+    {
+        CBasicPacket packet;
+        const auto   text = "hi " + phrase(8, 89);
+        setup(packet, 0x0B6, 0x14 + text.size() + 1);
+        setText(packet, 0x14, text);
+        CHECK(client.send(packet) == Result::Rewritten);
+        CHECK(getText(packet, 0x15) == "hi [?]");
+    }
+
+    SECTION("texts without a phrase, or with half of one, are not changed")
+    {
+        for (const auto& text : { std::string("hello"), phrase(8, 89).substr(0, 5), std::string("\xFD") })
+        {
+            CBasicPacket packet;
+            setup(packet, 0x0B5, 0x06 + text.size() + 1);
+            setText(packet, 0x06, text);
+            CHECK(client.send(packet) == Result::Pass);
+            CHECK(getText(packet, 0x06) == text);
+        }
+    }
+
+    SECTION("an item is not a phrase")
+    {
+        CBasicPacket packet;
+        const auto   text = std::string{ '\xFD', 7, 2, 8, 89, '\xFD' } + same;
+        setup(packet, 0x0B5, 0x06 + text.size() + 1);
+        setText(packet, 0x06, text);
+        CHECK(client.send(packet) == Result::Pass);
+        CHECK(getText(packet, 0x06) == text);
+    }
 }
 
 TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compatibility]")
