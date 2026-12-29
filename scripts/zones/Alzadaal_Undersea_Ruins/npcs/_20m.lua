@@ -28,9 +28,14 @@ entity.onEventUpdate = function(player, csid, option, npc)
 end
 
 entity.onEventFinish = function(player, csid, option, npc)
+    -- The 2010 client plays the whole entrance in event 405 and ends it with the server's answer.
+    -- 4 means everyone may enter.
+    if csid == 405 and option == 4 then
+        xi.instance.onEventFinish(player, csid, option, npc, { 405, 4 })
+
     -- NOTE: Entrance to Nyzul Isle is two daisy-chained events, so we handle this
     --       here as a special case
-    if
+    elseif
         csid == 405 and
         option == utils.EVENT_CANCELLED_OPTION and
         player:getLocalVar('NYZUL_INSTANCE') == 1
