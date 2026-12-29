@@ -188,7 +188,8 @@ it is `limit` or higher. `0xFFFF` as the other id also means it doesn't exist th
 - A phrase's id is `group << 8 | number`. The language doesn't matter.
 - A 2010 phrase that today's client lacks keeps its number if today's client shows nothing for it, so other older clients
   still see it.
-- Status names inside battle messages come from another table, which is the same in both clients.
+- `status_icons.bin` also translates the effect a battle message names (0x028, 0x029, 0x02D). An effect without an older
+  one keeps its number there, and the client shows no name for it.
 - The search comment is not translated, because it reaches other players through the search server.
 - **Generator**: `tools/compat/id_tables.py`, run by `build_from_packs.py`. It needs both the English and the Japanese text
   to match before it pairs two ids. `corrections/<version>.yaml` has a `substitutes` list for messages that have

@@ -32,6 +32,7 @@
 #include "map_session.h"
 
 #include <algorithm>
+#include <span>
 
 namespace compatibility::legacy
 {
@@ -63,6 +64,23 @@ constexpr uint16 kReadiesMessage = 43;
 constexpr uint16 kSkillMessages[] = {
     45, 101, 103, 109, 135, 142, 159, 185, 186, 187, 188, 189, 193, 194, 197, 221, 224, 225, 226, 231, 238, 242, 243,
     360, 362, 369, 370, 402, 405, 406, 409, 416, 418, 539, 590,
+};
+
+// Legacy client's battle messages that name a status effect, by the value they take it from.
+// The third value is the additional effect's, and the fourth is the spikes'.
+// 321 is left out, because it takes an ability from the same value.
+constexpr uint16 kEffectFirst[] = {
+    73, 74, 128, 130, 203, 204, 205, 206, 251, 531,
+};
+constexpr uint16 kEffectSecond[] = {
+    64, 82, 83, 123, 127, 141, 159, 186, 194, 230, 236, 237, 242, 243, 266, 267, 268, 269, 270, 271, 272, 277, 278,
+    279, 280, 319, 320, 322, 341, 342, 343, 344, 350, 375, 378, 412, 453, 546,
+};
+constexpr uint16 kEffectThird[] = {
+    160, 164, 166, 168,
+};
+constexpr uint16 kEffectFourth[] = {
+    374,
 };
 // clang-format on
 
@@ -158,8 +176,14 @@ auto namesSkill(const uint16 messageNum) -> bool
     return std::ranges::binary_search(kSkillMessages, messageNum);
 }
 
-// Changes a battle message and the move it names to the legacy client's. The two values follow each other at data.
-// Returns false if the client doesn't have the message.
+// Changes a status effect to the legacy client's if the message is one that names it.
+auto effectFor(const std::span<const uint16> messages, const uint16 messageNum, const uint32 value) -> uint32
+{
+    return std::ranges::binary_search(messages, messageNum) ? ids::effectName(value) : value;
+}
+
+// Changes a battle message and the move or status effect it names to the legacy client's.
+// The two values follow each other at data. Returns false if the client doesn't have the message.
 auto battleMessageToClient(CBasicPacket& packet, const size_t data) -> bool
 {
     auto&      messageNum = packet.ref<uint16>(0x18);
@@ -175,6 +199,11 @@ auto battleMessageToClient(CBasicPacket& packet, const size_t data) -> bool
         auto& skill = packet.ref<uint32>(messageNum == kReadiesMessage ? data + 4 : data);
         skill       = ids::skillName(skill);
     }
+
+    auto& first  = packet.ref<uint32>(data);
+    auto& second = packet.ref<uint32>(data + 4);
+    first        = effectFor(kEffectFirst, messageNum, first);
+    second       = effectFor(kEffectSecond, messageNum, second);
     return true;
 }
 
@@ -284,8 +313,8 @@ constexpr auto fits(const uint32 v, const uint8 bits) -> bool
 //   react      1 + (6, 4, 14, 10)  1 + (6, 4, 14, 10)
 // The legacy stream is never longer than today's, so it fits in the same buffer.
 //
-// Messages and the monster's moves they name are changed to the legacy client's numbers. A message the client doesn't
-// have becomes 0, no message, and the action still plays.
+// Messages and the monster's moves and status effects they name are changed to the legacy client's numbers.
+// A message the client doesn't have becomes 0, no message, and the action still plays.
 auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
     Rewrite rw(packet);
@@ -368,6 +397,7 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
             {
                 value = ids::skillName(value);
             }
+            value = effectFor(kEffectSecond, messageNum, value);
             out.put(std::min<uint32>(value, 0xFFFF), 16); // value, capped
             out.put(messageNum, 10);
             out.put(in.get(31), 32); // bit
@@ -376,20 +406,26 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
             out.put(hasProc, 1);
             if (hasProc)
             {
-                out.put(in.get(6), 6);                             // proc_kind
-                out.put(in.get(4), 4);                             // proc_info
-                out.put(std::min<uint32>(in.get(17), 0x3FFF), 14); // proc_value, capped
-                out.put(message(), 10);                            // proc_message
+                out.put(in.get(6), 6); // proc_kind
+                out.put(in.get(4), 4); // proc_info
+
+                const uint32 procValue   = in.get(17);
+                const uint16 procMessage = message();
+                out.put(std::min<uint32>(effectFor(kEffectThird, procMessage, procValue), 0x3FFF), 14); // proc_value, capped
+                out.put(procMessage, 10);
             }
 
             const uint32 hasReact = in.get(1);
             out.put(hasReact, 1);
             if (hasReact)
             {
-                out.put(in.get(6), 6);   // react_kind
-                out.put(in.get(4), 4);   // react_info
-                out.put(in.get(14), 14); // react_value
-                out.put(message(), 10);  // react_message
+                out.put(in.get(6), 6); // react_kind
+                out.put(in.get(4), 4); // react_info
+
+                const uint32 reactValue   = in.get(14);
+                const uint16 reactMessage = message();
+                out.put(effectFor(kEffectFourth, reactMessage, reactValue), 14); // react_value
+                out.put(reactMessage, 10);
             }
         }
     }

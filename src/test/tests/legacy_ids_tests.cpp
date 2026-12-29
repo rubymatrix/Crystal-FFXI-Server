@@ -184,6 +184,16 @@ TEST_CASE("legacy ids: battle messages", "[compatibility]")
     CHECK(translate(0x029, 43, 0x0C, 256 + 1573, 256 + 1573) == std::tuple(true, 43, 256 + 1573, 256 + 1575));
     CHECK(translate(0x02D, 185, 0x10, 256 + 1573, 256 + 1573) == std::tuple(true, 185, 256 + 1575, 256 + 1573));
 
+    // Status effects: "gains the effect of" takes one from the second value, "effect wears off" from the first.
+    // Attack Boost is 91 in the older client, Contradance isn't in it, and 321 has an ability in its first value.
+    CHECK(translate(0x029, 280, 0x0C, 549, 549) == std::tuple(true, 280, 549, 91));
+    CHECK(translate(0x029, 206, 0x0C, 549, 549) == std::tuple(true, 206, 91, 549));
+    CHECK(translate(0x02D, 280, 0x10, 549, 549) == std::tuple(true, 280, 549, 91));
+    CHECK(translate(0x029, 280, 0x0C, 40, 40) == std::tuple(true, 280, 40, 40));
+    CHECK(translate(0x029, 280, 0x0C, 582, 582) == std::tuple(true, 280, 582, 582));
+    CHECK(translate(0x029, 321, 0x0C, 549, 549) == std::tuple(true, 321, 549, 549));
+    CHECK(translate(0x029, 2, 0x0C, 549, 549) == std::tuple(true, 2, 549, 549));
+
     // The check tiers still move down by one
     CHECK(translate(0x029, 174, 0x0C, 30, 66) == std::tuple(true, 174, 30, 65));
 }
@@ -219,12 +229,58 @@ TEST_CASE("legacy ids: actions", "[compatibility]")
     battle = sendAction(client, ActionCategory::SkillFinish, 32, static_cast<MsgBasic>(185), 5);
     CHECK(battle.cmdArg == 32);
 
+    // A status effect in the value, and damage of the same size
+    battle = sendAction(client, ActionCategory::MagicFinish, 58, static_cast<MsgBasic>(230), 549);
+    CHECK(battle.value == 91);
+    battle = sendAction(client, ActionCategory::MagicFinish, 58, static_cast<MsgBasic>(2), 549);
+    CHECK(battle.value == 549);
+
     // Messages: one with a close older one, and one without
     battle = sendAction(client, ActionCategory::MagicFinish, 58, MsgBasic::MagicCompleteResist, 0);
     CHECK(battle.message == 85);
     battle = sendAction(client, ActionCategory::AbilityFinish, 58, static_cast<MsgBasic>(670), 7);
     CHECK(battle.message == 0);
     CHECK(battle.value == 7);
+}
+
+TEST_CASE("legacy ids: status effects in additional effects and spikes", "[compatibility]")
+{
+    Client client;
+
+    // Returns the additional effect's value and the spikes' value
+    const auto send = [&](const uint16 addMessage, const uint16 spikesMessage)
+    {
+        action_t action{
+            .actorId    = 1000,
+            .actiontype = ActionCategory::BasicAttack,
+            .targets    = { { .actorId = 1001, .results = { { .param = 5, .messageID = static_cast<MsgBasic>(1) } } } },
+        };
+        auto& result            = action.targets[0].results[0];
+        result.additionalEffect = static_cast<ActionProcAddEffect>(1);
+        result.addEffectParam   = 549;
+        result.addEffectMessage = static_cast<MsgBasic>(addMessage);
+        result.spikesEffect     = static_cast<ActionReactKind>(1);
+        result.spikesParam      = 549;
+        result.spikesMessage    = static_cast<MsgBasic>(spikesMessage);
+
+        GP_SERV_COMMAND_BATTLE2 packet(action);
+        REQUIRE(client.get(packet) == Result::Rewritten);
+
+        // Skip the header, the target and the result up to the additional effect
+        Bits bits{ packet, 5 * 8 + 32 + 6 + 4 + 4 + 32 + 32 + 32 + 4 + 3 + 2 + 11 + 4 + 5 + 16 + 10 + 32 };
+        REQUIRE(bits.get(1) == 1);
+        bits.get(6 + 4);
+        const auto add = bits.get(14);
+        CHECK(bits.get(10) == addMessage);
+        REQUIRE(bits.get(1) == 1);
+        bits.get(6 + 4);
+        const auto spikes = bits.get(14);
+        CHECK(bits.get(10) == spikesMessage);
+        return std::pair(add, spikes);
+    };
+
+    CHECK(send(160, 374) == std::pair(91u, 91u));
+    CHECK(send(163, 44) == std::pair(549u, 549u)); // Damage
 }
 
 TEST_CASE("legacy ids: system messages", "[compatibility]")

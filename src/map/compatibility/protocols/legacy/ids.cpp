@@ -153,6 +153,17 @@ auto skillName(const uint32 skillId) -> uint32
     return move ? kFirstMove + *move : 0;
 }
 
+auto effectName(const uint32 effectId) -> uint32
+{
+    if (effectId > 0xFFFF)
+    {
+        return effectId;
+    }
+
+    // Names and icons share their numbers
+    return maps().statusIcon(static_cast<uint16>(effectId)).value_or(static_cast<uint16>(effectId));
+}
+
 auto phraseToClient(const uint16 phrase) -> std::optional<uint16>
 {
     return maps().phraseToOld(phrase);
