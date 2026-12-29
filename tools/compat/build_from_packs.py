@@ -6,8 +6,9 @@ Writes the .bin files, maps.yaml and report.json to <out folder>. report.json li
 res/compatibility/<version>/. The shipped files are never touched: read the report first, then copy what is wanted.
 
 The matching rules are those of dialog_map.py, entity_map.py, entity_map_suffix.py, event_map.py, item_map.py and
-cutscene_map.py. Two things are new: corrections/<version>.yaml replaces the hand edits of entity_map.bin, and unnamed
-actors that only gained events since the older client are paired (pair_by_events).
+cutscene_map.py. Three things are new: corrections/<version>.yaml replaces the hand edits of entity_map.bin and names the
+shipped tables to keep, unnamed actors that only gained events since the older client are paired (pair_by_events), and so
+are dialog lines that were only reworded in English (pair_reworded).
 
 Exit code 0: built (differences are not an error). 1: nothing written but report.json, which says what is wrong.
 """
@@ -29,7 +30,7 @@ from maps_yaml import MAGIC
 
 NONE = 0xFFFF
 REPORT_VERSION = 1
-BUILDER_VERSION = 1  # raise it when a change to the rules changes the maps
+BUILDER_VERSION = 2  # raise it when a change to the rules changes the maps
 SHIPPED = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "../../res/compatibility"
 )
@@ -43,6 +44,29 @@ def map_dialog(today, older):
         first.setdefault(line, j)
     pairs = align(today, older)
     return [first.get(s, NONE) if pairs[i] is None else pairs[i] for i, s in enumerate(today)]  # fmt: skip
+
+
+def pair_reworded(pairs, today, older):
+    """Pair the lines whose English changed but whose Japanese didn't. Returns the pairs added.
+
+    today and older are (English lines, Japanese lines). The server sends one set of values for both languages, so a line
+    with the same Japanese takes the same ones. Only lines between the same two unchanged lines are compared."""
+    (lines, japanese), (older_lines, older_japanese) = today, older
+    if len(japanese) != len(lines) or len(older_japanese) != len(older_lines):
+        return []  # the two languages don't number their lines alike
+    fixed = [(i, j) for i, j in enumerate(align(lines, older_lines)) if j is not None]
+    added = []
+    for (i0, j0), (i1, j1) in zip(
+        [(-1, -1), *fixed], [*fixed, (len(lines), len(older_lines))]
+    ):
+        # An empty line says nothing about where it belongs, so make each one differ from all others.
+        new = [japanese[i] or ("today", i) for i in range(i0 + 1, i1)]
+        old = [older_japanese[j] or ("older", j) for j in range(j0 + 1, j1)]
+        for k, m in enumerate(align(new, old) if new and old else []):
+            if m is not None and pairs[i0 + 1 + k] == NONE:
+                pairs[i0 + 1 + k] = j0 + 1 + m
+                added.append([i0 + 1 + k, j0 + 1 + m])
+    return added
 
 
 def events_by_index(blocks):
@@ -120,6 +144,11 @@ def build_zone(zone, older, today, fixes):
     lines, older_lines = today.dialog(zone), older.dialog(zone)
     if lines and older_lines:
         out["dialog_map.bin"] = map_dialog(lines, older_lines)
+        out["reworded"] = pair_reworded(
+            out["dialog_map.bin"],
+            (lines, today.dialog(zone, "ja")),
+            (older_lines, older.dialog(zone, "ja")),
+        )
     a = today.names(zone), events_by_index(today.events(zone))
     b = older.names(zone), events_by_index(blocks)
     if a[0] and any(b[0]):
@@ -231,6 +260,26 @@ def compare(name, built):
     return result
 
 
+def keep_shipped(built, keep, folder):
+    """Take the tables on the keep list from the shipped maps."""
+    for entry in keep:
+        name = entry["map"]
+        try:
+            with open(os.path.join(folder, name), "rb") as f:
+                raw = f.read()
+        except OSError as e:
+            raise PackError("can't keep the shipped %s (%s)" % (name, e)) from e
+        if "zones" not in entry:
+            built[name] = raw
+            continue
+        shipped, zones = read_table(raw), read_table(built[name])
+        for zone in entry["zones"]:
+            if zone not in shipped:
+                raise PackError("the shipped %s has no zone %d to keep" % (name, zone))
+            zones[zone] = shipped[zone]
+        built[name] = table_bytes(MAGIC[name], zones)
+
+
 def build(args, report):
     older, today = Pack(args.older), Pack(args.today)
     report["older_pack"], report["today_pack"] = older.summary(), today.summary()
@@ -261,6 +310,9 @@ def build(args, report):
         "paired_by_suffix": sum(r["suffix"] for r in done),
         "paired_by_events": sum(r["events"] for r in done),
     }
+    report["reworded"] = sorted(
+        [r["zone"], *pair] for r in done for pair in r.get("reworded", [])
+    )
     names = [n for n in MAGIC if n != "items.bin"]
     if older.info.get("platform") != "PlayStation 2":
         names.remove("cutscene_map.bin")  # only the PS2 asks for the actors one by one
@@ -269,6 +321,8 @@ def build(args, report):
         for n in names
     }
     built["items.bin"] = items_bytes(older.items() | {NONE})  # 0xFFFF is gil
+    report["kept"] = corrections.load_keep(args.version)
+    keep_shipped(built, report["kept"], os.path.join(SHIPPED, args.version))
     return built
 
 
@@ -292,6 +346,10 @@ def print_report(report):
         "entity pairs added: %d corrections, %d by suffix, %d by events"
         % (e["corrections"], e["paired_by_suffix"], e["paired_by_events"])
     )
+    print("reworded dialog lines paired: %d" % len(report["reworded"]))
+    for k in report["kept"]:
+        zones = ", ".join(map(str, k.get("zones", ["all of it"])))
+        print("kept from the shipped %s: %s" % (k["map"], zones))
     if e["corrections_without_older_npc"]:
         print(
             "note: %d corrections point at NPCs the older pack doesn't have"
@@ -339,7 +397,8 @@ def main():
             report["maps"][name] = compare(name, {"raw": raw, "shipped": path})
         info = {
             "client_version": args.version,
-            "data_version": report["older_pack"]["client_version"],
+            "data_version": corrections.load_data_version(args.version)
+            or report["older_pack"]["client_version"],
             "source": "Built from two content packs by build_from_packs.py %d."
             % BUILDER_VERSION,
             "packs": {"older": report["older_pack"], "today": report["today_pack"]},

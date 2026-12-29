@@ -130,3 +130,10 @@ entities:
      why: "unnamed actor; events 10139/10151 in 2010, 10151/10209/10210/10211/10214 today"}
   - {zone: 244, today: 0x0D5, older: 0x0CB, today_hash: "14099b9d036c", older_hash: "340086e29bf4", replace: true,
      why: "unnamed actor; events 10139/10151 in 2010, 10139/10151/10209/10211/10215 today"}
+  - {zone: 239, today: 0x0A7, older: 0x09D, today_hash: "36d707f979b8", older_hash: "60d0c7dada06", replace: true,
+     why: "Festive Moogle; events 503/504 in 2010, 503/504/531 today. The other 2010 one has 501/502"}
+keep:
+  - {map: entity_map.bin, zones: [183],
+     why: "the server's NPC numbers here are 4 lower than today's client's"}
+  - {map: cutscene_map.bin, zones: [51, 54, 61, 65, 68, 70, 79],
+     why: "the pack's Treasures of Aht Urhgan files are from the older 20100617_8 update"}

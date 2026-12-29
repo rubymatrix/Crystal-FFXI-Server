@@ -217,8 +217,12 @@ python build_from_packs.py <older pack> <today's pack> <version> <out folder>
 It never writes to `res/compatibility/`. The out folder gets the maps, their `maps.yaml`, and `report.json`, which lists every value that
 differs from the shipped files. Read that before copying anything over.
 
-- It uses the matching rules of the scripts above, plus one: an unnamed actor of today that plays all the events of an
+- It uses the matching rules of the scripts above, plus two. An unnamed actor of today that plays all the events of an
   older one, and otherwise only events the older zone didn't have, is paired with it.
+- A dialog line whose English was reworded since the older client is paired if its Japanese is unchanged and it sits
+  between the same two unchanged lines. The server sends the same values for both languages, so they fit the older line.
+- It takes the tables on the version's `keep` list (also in `corrections/<version>.yaml`) from the shipped maps, where
+  the packs are the wrong source.
 - It applies every pair in `corrections/<version>.yaml`. Each pair carries a hash of both NPCs' names and events. If
   either has changed, the build stops and prints the hashes it found, so the pair can be checked again.
 - It stops, with exit code 1 and no maps written, on a damaged or incomplete pack or an unknown pack format.

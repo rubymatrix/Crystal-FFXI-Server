@@ -9,6 +9,13 @@ client's data changes, the build stops there and the pair has to be checked agai
     older_hash           hash of the older NPC; null if the pack the pair was entered with doesn't have that NPC
     replace: true        take the pair even if the automatic matching filled either side
     why                  what was checked
+
+A file can also have a keep list: tables to take from the shipped maps because the packs are the wrong source for them.
+
+    map, zones           the file and the zones to keep; without zones, the whole file
+    why                  what is wrong with the packs there
+
+data_version is for an install whose game files are from another version than its program: the version of the files.
 """
 
 import hashlib
@@ -20,13 +27,27 @@ NONE = 0xFFFF
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "corrections")
 
 
-def load(version):
-    """The version's corrections, or an empty list if it has none."""
+def _read(version, part):
     path = os.path.join(FOLDER, version + ".yaml")
     if not os.path.exists(path):
-        return []
+        return None
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)["entities"]
+        return yaml.safe_load(f).get(part)
+
+
+def load(version):
+    """The version's corrections, or an empty list if it has none."""
+    return _read(version, "entities") or []
+
+
+def load_keep(version):
+    """The shipped tables the version keeps, or an empty list if it keeps none."""
+    return _read(version, "keep") or []
+
+
+def load_data_version(version):
+    """The version of the game files, or None if it is the same as the program's."""
+    return _read(version, "data_version")
 
 
 def entity_hash(names, events, index):

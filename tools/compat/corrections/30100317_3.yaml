@@ -1,0 +1,8 @@
+# What the 2010 PC client (30100317_3) keeps from its shipped maps. corrections.py explains the fields.
+data_version: "30090710_2" # the install the pack was made from has a March 2010 program and July 2009 files
+entities: []
+keep:
+  - {map: entity_map.bin, zones: [183],
+     why: "the server's NPC numbers here are 4 lower than today's client's"}
+  - {map: items.bin,
+     why: "the pack lacks 28 shipped items, such as 5734 (Toolbag (Soshi)), that other clients of the time have"}

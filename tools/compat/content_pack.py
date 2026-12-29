@@ -79,9 +79,9 @@ class Pack:
         )
         return {key: self.info.get(key) for key in keys}
 
-    def dialog(self, zone):
-        """The zone's English dialog lines by number. A missing number gets a value no other line equals."""
-        data = self.load("zones/%s/messages.en.yaml" % self.zones[zone])
+    def dialog(self, zone, language="en"):
+        """The zone's dialog lines by number. A missing number gets a value no other line equals."""
+        data = self.load("zones/%s/messages.%s.yaml" % (self.zones[zone], language))
         lines = data and data.get("lines")
         if not lines:
             return []
