@@ -116,6 +116,8 @@ void CLuaClientEntityPair::doGotoZone(xi::ZoneId zoneId, sol::optional<sol::tabl
     // SendToZone _only_ prepares the character for zoning.
     testChar_->entity()->loc.destination = zoneId;
     testChar_->entity()->status          = xi::Status::Disappear;
+    // The zone's arrival script asks whether this is the player's Mog House.
+    testChar_->entity()->m_moghouseID = mogHouse ? testChar_->entity()->id : 0;
     charutils::SendToZone(testChar_->entity(), zoneId);
     charutils::removeCharFromZone(testChar_->entity());
     packets().sendZonePackets(); // Send zone in packets, reload PChar
