@@ -26,6 +26,8 @@
 
 #include <memory>
 #include <sol/sol.hpp>
+#include <string>
+#include <tuple>
 
 enum class PacketC2S : uint16_t;
 class CLuaClientEntityPair;
@@ -50,9 +52,15 @@ public:
     auto guildList(uint16 packetId) const -> sol::table;
     void clear() const;
 
+    void useClient(const std::string& platform, const std::string& version) const;
+    auto takeTranslated() const -> std::tuple<sol::table, sol::table, bool>;
+    void sendRaw(const std::string& bytes) const;
+
     static void Register();
 
 private:
+    void dispatch(CBasicPacket& packet) const;
+
     CLuaClientEntityPair* parent_;
     uint8                 sequenceNum_{ 0 };
 };

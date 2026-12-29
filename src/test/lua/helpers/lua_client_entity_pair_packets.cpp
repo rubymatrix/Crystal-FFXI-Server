@@ -27,6 +27,10 @@
 #include "lua/lua_client_entity_pair.h"
 #include "lua/lua_simulation.h"
 #include "lua/sol_bindings.h"
+#include "map/compatibility/client.h"
+#include "map/compatibility/cutscene.h"
+#include "map/compatibility/guards.h"
+#include "map/compatibility/profile.h"
 #include "map/map_engine.h"
 #include "map/map_networking.h"
 #include "map/packets/c2s/0x00a_login.h"
@@ -37,6 +41,33 @@
 #include "test_common.h"
 #include "utils/charutils.h"
 #include "utils/zoneutils.h"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <limits>
+
+namespace
+{
+
+// The event a packet starts, 0 for none
+auto startedEvent(const CBasicPacket& packet) -> uint16
+{
+    switch (packet.ref<uint16>(0) & 0x1FF)
+    {
+        case 0x00A:
+            return packet.ref<uint16>(0x62) != 0 ? packet.ref<uint16>(0x64) : 0;
+        case 0x032:
+        case 0x033:
+            return packet.ref<uint16>(0x0C);
+        case 0x034:
+            return packet.ref<uint16>(0x2C);
+        default:
+            return 0;
+    }
+}
+
+} // namespace
 
 CLuaClientEntityPairPackets::CLuaClientEntityPairPackets(CLuaClientEntityPair* parent)
 : parent_(parent)
@@ -54,9 +85,32 @@ auto CLuaClientEntityPairPackets::createPacket(PacketC2S packetType) -> std::uni
 
 void CLuaClientEntityPairPackets::sendBasicPacket(CBasicPacket& packet) const
 {
-    const auto testChar = parent_->testChar();
     DebugTestFmt("C2S 0x{:03X} {}", packet.getType(), magic_enum::enum_name(static_cast<PacketC2S>(packet.getType())));
-    parent_->engine()->networking().packetSystem().dispatch(packet.getType(), testChar->session(), testChar->entity(), packet);
+    dispatch(packet);
+}
+
+// Handles a packet already in today's layout. An older client's session gets the same hooks around it as in the map
+// server (MapNetworking::parse), so what it is sent ahead of a cutscene is tested too.
+void CLuaClientEntityPairPackets::dispatch(CBasicPacket& packet) const
+{
+    const auto testChar   = parent_->testChar();
+    auto*      session    = testChar->session();
+    auto*      PChar      = testChar->entity();
+    const bool translated = session->client.translated();
+    if (translated)
+    {
+        compatibility::guards::beforeDispatch(session, PChar, packet);
+        compatibility::cutscene::beforeDispatch(session, PChar, packet);
+    }
+
+    const size_t queued = PChar->getPacketList().size();
+    parent_->engine()->networking().packetSystem().dispatch(packet.getType(), session, PChar, packet);
+
+    if (translated)
+    {
+        compatibility::guards::afterDispatch(session, PChar, packet, queued, false);
+        compatibility::cutscene::afterDispatch(session, PChar, queued);
+    }
 }
 
 /************************************************************************
@@ -277,6 +331,113 @@ void CLuaClientEntityPairPackets::clear() const
     testChar->entity()->clearPacketList();
 }
 
+/************************************************************************
+ *  Function: useClient()
+ *  Purpose : Give the player's session an older client, as its login would
+ *  Example : packets:useClient('PS2', '20100904_2')
+ *  Notes   : Packets are translated by takeTranslated() and sendRaw()
+ ************************************************************************/
+
+void CLuaClientEntityPairPackets::useClient(const std::string& platform, const std::string& version) const
+{
+    std::array<uint8, 4> tag{};
+    std::copy_n(platform.begin(), std::min(platform.size(), tag.size()), tag.begin());
+
+    auto* session   = parent_->testChar()->session();
+    session->client = compatibility::identify(tag.data(), 0, version, std::numeric_limits<uint32>::max());
+    if (!session->client.translated())
+    {
+        TestError("useClient: no translation profile for {}", session->client.describe());
+    }
+}
+
+/************************************************************************
+ *  Function: takeTranslated()
+ *  Purpose : Take every waiting packet the way the player's client would receive it
+ *  Example : local packets, lostEvents, leaving = player.packets:takeTranslated()
+ *  Notes   : Packets are raw strings in order, without those the client has no handler for, as in the map server.
+ *            Lost events are the numbers of events the server started that the translation took out.
+ *            Stops at a zone change, which stays queued for tick() to follow; leaving is then true.
+ ************************************************************************/
+
+auto CLuaClientEntityPairPackets::takeTranslated() const -> std::tuple<sol::table, sol::table, bool>
+{
+    const auto testChar = parent_->testChar();
+    auto*      session  = testChar->session();
+    auto*      PChar    = testChar->entity();
+    auto       table    = lua.create_table();
+    auto       lost     = lua.create_table();
+
+    const auto add = [&](const uint8* data, const size_t size)
+    {
+        table.add(std::string(reinterpret_cast<const char*>(data), size));
+    };
+
+    // Translating can queue more (a release for an event the client lacks), so take them until none are left
+    while (!PChar->isPacketListEmpty())
+    {
+        if (PChar->getPacketList().front()->getType() == static_cast<uint16>(PacketS2C::GP_SERV_COMMAND_LOGOUT))
+        {
+            return { table, lost, true };
+        }
+
+        const auto packet = PChar->popPacket();
+        if (!session->client.translated())
+        {
+            add(&packet->ref<uint8>(0), packet->getSize());
+            continue;
+        }
+
+        const uint16 started = startedEvent(*packet);
+        const bool   dropped = compatibility::translateS2C(session, *packet) == compatibility::Result::Drop;
+        const auto   extras  = compatibility::takeEmittedS2C();
+        if (started != 0 && (dropped || startedEvent(*packet) == 0))
+        {
+            lost.add(started);
+        }
+        if (dropped)
+        {
+            continue;
+        }
+
+        add(&packet->ref<uint8>(0), packet->getSize());
+        for (const auto& extra : extras)
+        {
+            add(extra.data(), extra.size());
+        }
+    }
+
+    return { table, lost, false };
+}
+
+/************************************************************************
+ *  Function: sendRaw()
+ *  Purpose : Send a packet in the layout of the player's own client
+ *  Example : packets:sendRaw(bytes)
+ *  Notes   : It is translated first, then handled like any other
+ ************************************************************************/
+
+void CLuaClientEntityPairPackets::sendRaw(const std::string& bytes) const
+{
+    if (bytes.size() < 4 || bytes.size() > PACKET_SIZE)
+    {
+        TestError("sendRaw: {} bytes is not a packet", bytes.size());
+        return;
+    }
+
+    std::array<uint8, PACKET_SIZE> buffer{};
+    std::memcpy(buffer.data(), bytes.data(), bytes.size());
+    const auto packet = CBasicPacket::createFromBuffer(buffer.data());
+
+    auto* session = parent_->testChar()->session();
+    if (session->client.translated() && compatibility::translateC2S(session, *packet) == compatibility::Result::Drop)
+    {
+        DebugTestFmt("C2S 0x{:03X} dropped by the translation", packet->getType());
+        return;
+    }
+    dispatch(*packet);
+}
+
 void CLuaClientEntityPairPackets::Register()
 {
     SOL_USERTYPE("CClientEntityPairPackets", CLuaClientEntityPairPackets);
@@ -284,4 +445,7 @@ void CLuaClientEntityPairPackets::Register()
     SOL_REGISTER("getIncoming", CLuaClientEntityPairPackets::getIncoming);
     SOL_REGISTER("actionPackets", CLuaClientEntityPairPackets::actionPackets);
     SOL_REGISTER("clear", CLuaClientEntityPairPackets::clear);
+    SOL_REGISTER("useClient", CLuaClientEntityPairPackets::useClient);
+    SOL_REGISTER("takeTranslated", CLuaClientEntityPairPackets::takeTranslated);
+    SOL_REGISTER("sendRaw", CLuaClientEntityPairPackets::sendRaw);
 }
