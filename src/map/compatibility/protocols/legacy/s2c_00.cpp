@@ -257,6 +257,20 @@ auto chatKind(const uint8 kind) -> uint8
     }
 }
 
+// 0x009 - GP_SERV_MESSAGE
+// Legacy clients have fewer system messages. One they don't have is dropped.
+auto message(MapSession* /* PSession */, CBasicPacket& packet) -> Result
+{
+    const auto legacy = ids::systemMessage(packet.ref<uint16>(0x0A));
+    if (!legacy)
+    {
+        return Result::Drop;
+    }
+
+    packet.ref<uint16>(0x0A) = *legacy;
+    return Result::Rewritten;
+}
+
 // 0x017 - GP_SERV_CHAT_STD
 // Legacy clients have a shorter header: GM flag, name, then chat type, with no zone or assist data.
 auto chatStd(MapSession* /* PSession */, CBasicPacket& packet) -> Result
@@ -306,6 +320,7 @@ auto jobInfo(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 
 void registerS2C_00(compatibility::Protocol& p)
 {
+    p.s2c(0x009, message);
     p.s2c(0x00A, login);
     p.s2c(0x00D, charPc);
     p.s2c(0x00E, charNpc);

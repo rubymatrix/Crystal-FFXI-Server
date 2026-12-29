@@ -208,6 +208,24 @@ TEST_CASE("legacy ids: actions", "[compatibility]")
     CHECK(battle.value == 7);
 }
 
+TEST_CASE("legacy ids: system messages", "[compatibility]")
+{
+    Client client;
+
+    for (const auto& [id, offset] : { std::pair<uint16, size_t>(0x009, 0x0A), std::pair<uint16, size_t>(0x053, 0x0C) })
+    {
+        for (const auto& [message, kept] : { std::pair<uint16, bool>(12, true), std::pair<uint16, bool>(13, false), std::pair<uint16, bool>(255, true), std::pair<uint16, bool>(256, false) })
+        {
+            INFO(id << " " << message);
+            CBasicPacket packet;
+            setup(packet, id, 0x10);
+            packet.ref<uint16>(offset) = message;
+            CHECK((client.get(packet) != Result::Drop) == kept);
+            CHECK(packet.ref<uint16>(offset) == message);
+        }
+    }
+}
+
 TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compatibility]")
 {
     Client client("30100317_3");

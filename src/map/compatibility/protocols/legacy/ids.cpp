@@ -121,6 +121,11 @@ auto battleMessage(const uint16 messageNum) -> std::optional<uint16>
     return maps().battleMessage(messageNum);
 }
 
+auto systemMessage(const uint16 messageNum) -> std::optional<uint16>
+{
+    return maps().systemMessage(messageNum);
+}
+
 auto skillName(const uint32 skillId) -> uint32
 {
     constexpr uint32 kFirstMove = 0x100;

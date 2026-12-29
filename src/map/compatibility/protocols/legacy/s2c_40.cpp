@@ -24,6 +24,7 @@
 // Layouts are in FFXI-PS2 docs/packets/s2c_40.md.
 
 #include "groups.h"
+#include "ids.h"
 
 #include "ability.h"
 #include "entities/char_entity.h"
@@ -195,6 +196,20 @@ auto wpos(MapSession*, CBasicPacket& packet) -> Result
     }
 
     return Result::Pass;
+}
+
+// 0x053 - GP_SERV_SYSTEMMES
+// Legacy clients have fewer system messages. One they don't have is dropped.
+auto systemMessage(MapSession*, CBasicPacket& packet) -> Result
+{
+    const auto legacy = ids::systemMessage(packet.ref<uint16>(0x0C));
+    if (!legacy)
+    {
+        return Result::Drop;
+    }
+
+    packet.ref<uint16>(0x0C) = *legacy;
+    return Result::Rewritten;
 }
 
 // 0x061 - GP_SERV_CLISTATUS
@@ -400,6 +415,7 @@ void registerS2C_40(compatibility::Protocol& p)
     p.s2c(0x04B, pbxResult);
     p.s2c(0x050, equipList);
     p.s2c(0x051, grapList);
+    p.s2c(0x053, systemMessage);
     p.s2c(0x055, scenarioItem);
     p.s2c(0x056, mission);
     p.s2c(0x05A, motionMes);

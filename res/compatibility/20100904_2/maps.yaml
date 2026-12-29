@@ -42,6 +42,10 @@ maps:
     size: 904
     sha256: "eb9005e589589848a454b9ad2b75dc668597a992089b44534a3c66606565638c"
     ids: 222
+  system_messages.bin:
+    size: 20
+    sha256: "188c920b77ee4f3abe4ab6b489b94eb9e1cb5a5a54c3289d55b22f460838a0a4"
+    ids: 1
   monster_moves.bin:
     size: 1616
     sha256: "8fbf861f18849cfb552009c056aa64446a5587e9ac9d554c921f586b2cbea8e5"
