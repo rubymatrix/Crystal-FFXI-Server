@@ -55,6 +55,17 @@ constexpr uint8 kShopSlots = 16;
 // Legacy client's battle message tables have 0x400 entries.
 constexpr uint16 kBattleMessages = 0x400;
 
+// Legacy client's battle messages that name a weapon skill or a monster's move. All of them take it from the action,
+// except "readies", which takes it from the message's first value.
+constexpr uint16 kReadiesMessage = 43;
+
+// clang-format off
+constexpr uint16 kSkillMessages[] = {
+    45, 101, 103, 109, 135, 142, 159, 185, 186, 187, 188, 189, 193, 194, 197, 221, 224, 225, 226, 231, 238, 242, 243,
+    360, 362, 369, 370, 402, 405, 406, 409, 416, 418, 539, 590,
+};
+// clang-format on
+
 // Legacy clients have no "Incredibly Easy Prey", so their tier table is one entry shorter.
 constexpr uint16 kCheckMessageFirst       = 170;
 constexpr uint16 kCheckMessageLast        = 178;
@@ -139,8 +150,14 @@ auto itemSubcontainer(MapSession* /* PSession */, CBasicPacket& /* packet */) ->
     return Result::Drop;
 }
 
-// Changes a battle message to the legacy client's. Returns false if the client doesn't have it.
-auto battleMessageToClient(CBasicPacket& packet) -> bool
+auto namesSkill(const uint16 messageNum) -> bool
+{
+    return std::ranges::binary_search(kSkillMessages, messageNum);
+}
+
+// Changes a battle message and the move it names to the legacy client's. The two values follow each other at data.
+// Returns false if the client doesn't have the message.
+auto battleMessageToClient(CBasicPacket& packet, const size_t data) -> bool
 {
     auto&      messageNum = packet.ref<uint16>(0x18);
     const auto legacy     = ids::battleMessage(messageNum);
@@ -150,13 +167,18 @@ auto battleMessageToClient(CBasicPacket& packet) -> bool
     }
 
     messageNum = *legacy;
+    if (messageNum == kReadiesMessage || namesSkill(messageNum))
+    {
+        auto& skill = packet.ref<uint32>(messageNum == kReadiesMessage ? data + 4 : data);
+        skill       = ids::skillName(skill);
+    }
     return true;
 }
 
 // 0x029 - GP_SERV_BATTLE_MESSAGE.
 auto battleMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
-    if (!battleMessageToClient(packet))
+    if (!battleMessageToClient(packet, 0x0C))
     {
         return Result::Drop;
     }
@@ -181,7 +203,7 @@ auto battleMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 // Some messages have another number on legacy clients. One they don't have is dropped.
 auto battleMessage2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
-    return battleMessageToClient(packet) ? Result::Rewritten : Result::Drop;
+    return battleMessageToClient(packet, 0x10) ? Result::Rewritten : Result::Drop;
 }
 
 // Reads the BATTLE2 bit stream. Bits are LSB-first within each byte and within each field.
@@ -259,8 +281,8 @@ constexpr auto fits(const uint32 v, const uint8 bits) -> bool
 //   react      1 + (6, 4, 14, 10)  1 + (6, 4, 14, 10)
 // The legacy stream is never longer than today's, so it fits in the same buffer.
 //
-// Messages are changed to the legacy client's numbers. One the client doesn't have becomes 0, no message, and the action
-// still plays.
+// Messages and the monster's moves they name are changed to the legacy client's numbers. A message the client doesn't
+// have becomes 0, no message, and the action still plays.
 auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
     Rewrite rw(packet);
@@ -291,14 +313,22 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     out.put(*caster, 32);
     const uint32 trgSum = in.get(6);
     out.put(trgSum, 6);
-    out.put(in.get(4), 4);   // res_sum
-    out.put(in.get(4), 4);   // cmd_no
-    out.put(in.get(32), 32); // cmd_arg
+    out.put(in.get(4), 4); // res_sum
+    out.put(in.get(4), 4); // cmd_no
+
+    // Whether cmd_arg is a skill depends on the messages, so it's written once they are known.
+    const uint32 cmdArg = in.get(32);
+    BitWriter    argOut = out;
+    out.put(0, 32);
     out.put(in.get(32), 32); // info
+
+    bool argIsSkill = false;
 
     const auto message = [&]() -> uint16
     {
-        return ids::battleMessage(static_cast<uint16>(in.get(10))).value_or(0);
+        const auto legacy = ids::battleMessage(static_cast<uint16>(in.get(10))).value_or(0);
+        argIsSkill |= namesSkill(legacy);
+        return legacy;
     };
 
     for (uint32 t = 0; t < trgSum && in.ok; ++t)
@@ -329,8 +359,14 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 
             out.put(in.get(5), 5); // scale (hit distortion 2, knockback 3)
 
-            out.put(std::min<uint32>(in.get(17), 0xFFFF), 16); // value, capped
-            out.put(message(), 10);
+            uint32       value      = in.get(17);
+            const uint16 messageNum = message();
+            if (messageNum == kReadiesMessage)
+            {
+                value = ids::skillName(value);
+            }
+            out.put(std::min<uint32>(value, 0xFFFF), 16); // value, capped
+            out.put(messageNum, 10);
             out.put(in.get(31), 32); // bit
 
             const uint32 hasProc = in.get(1);
@@ -359,6 +395,7 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     {
         return Result::Drop;
     }
+    argOut.put(argIsSkill ? ids::skillName(cmdArg) : cmdArg, 32);
 
     // Legacy clients don't read byte 4. Today's server puts the size there, so keep doing that.
     const size_t bytes = (out.pos + 7) / 8;

@@ -121,6 +121,18 @@ auto battleMessage(const uint16 messageNum) -> std::optional<uint16>
     return maps().battleMessage(messageNum);
 }
 
+auto skillName(const uint32 skillId) -> uint32
+{
+    constexpr uint32 kFirstMove = 0x100;
+    if (skillId < kFirstMove || skillId - kFirstMove > 0xFFFF)
+    {
+        return skillId;
+    }
+
+    const auto move = maps().monsterMove(static_cast<uint16>(skillId - kFirstMove));
+    return move ? kFirstMove + *move : 0;
+}
+
 auto homePointEvent(const uint16 zoneId) -> std::optional<uint16>
 {
     if (maps().hasEvent(zoneId, kHomePointEvent))

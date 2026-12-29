@@ -24,6 +24,7 @@
 #include "map/action/action.h"
 #include "map/compatibility/profile.h"
 #include "map/entities/char_entity.h"
+#include "map/enums/four_cc.h"
 #include "map/enums/msg_basic.h"
 #include "map/map_session.h"
 #include "map/packets/basic.h"
@@ -160,6 +161,10 @@ TEST_CASE("legacy ids: battle messages", "[compatibility]")
     CHECK_FALSE(std::get<0>(translate(0x029, 700, 0x0C, 0, 0)));
     CHECK_FALSE(std::get<0>(translate(0x02D, 1100, 0x10, 0, 0)));
 
+    // "Readies" takes the move from the second value, "uses" from the first
+    CHECK(translate(0x029, 43, 0x0C, 256 + 1573, 256 + 1573) == std::tuple(true, 43, 256 + 1573, 256 + 1575));
+    CHECK(translate(0x02D, 185, 0x10, 256 + 1573, 256 + 1573) == std::tuple(true, 185, 256 + 1575, 256 + 1573));
+
     // The check tiers still move down by one
     CHECK(translate(0x029, 174, 0x0C, 30, 66) == std::tuple(true, 174, 30, 65));
 }
@@ -168,8 +173,35 @@ TEST_CASE("legacy ids: actions", "[compatibility]")
 {
     Client client;
 
-    // One with a close older message, and one without
-    auto battle = sendAction(client, ActionCategory::MagicFinish, 58, MsgBasic::MagicCompleteResist, 0);
+    // Polar and Pyric Bulwark trade places
+    auto battle = sendAction(client, ActionCategory::MobSkillFinish, 256 + 1573, static_cast<MsgBasic>(185), 120);
+    CHECK(battle.cmdArg == 256 + 1575);
+    CHECK(battle.value == 120);
+    CHECK(battle.message == 185);
+
+    // A move that is new, but has the name of an older one
+    battle = sendAction(client, ActionCategory::MobSkillFinish, 256 + 2449, static_cast<MsgBasic>(185), 1);
+    CHECK(battle.cmdArg == 256 + 1468);
+
+    // A move past the end of the client's list
+    battle = sendAction(client, ActionCategory::MobSkillFinish, 256 + 4863, static_cast<MsgBasic>(185), 1);
+    CHECK(battle.cmdArg == 0);
+
+    // Readying a move: the action is a code, and the move is the value
+    battle = sendAction(client, ActionCategory::SkillStart, static_cast<uint32>(FourCC::SkillUse), MsgBasic::ReadiesWeaponskill, 256 + 1575);
+    CHECK(battle.cmdArg == static_cast<uint32>(FourCC::SkillUse));
+    CHECK(battle.value == 256 + 1573);
+
+    // A spell or ability with the same number is left alone
+    battle = sendAction(client, ActionCategory::PetSkillFinish, 256 + 1573, static_cast<MsgBasic>(110), 5);
+    CHECK(battle.cmdArg == 256 + 1573);
+
+    // A weapon skill too
+    battle = sendAction(client, ActionCategory::SkillFinish, 32, static_cast<MsgBasic>(185), 5);
+    CHECK(battle.cmdArg == 32);
+
+    // Messages: one with a close older one, and one without
+    battle = sendAction(client, ActionCategory::MagicFinish, 58, MsgBasic::MagicCompleteResist, 0);
     CHECK(battle.message == 85);
     battle = sendAction(client, ActionCategory::AbilityFinish, 58, static_cast<MsgBasic>(670), 7);
     CHECK(battle.message == 0);
@@ -186,4 +218,7 @@ TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compat
     message.ref<uint16>(0x18) = 655;
     CHECK(client.get(message) != Result::Drop);
     CHECK(message.ref<uint16>(0x18) == 655);
+
+    const auto battle = sendAction(client, ActionCategory::MobSkillFinish, 256 + 1573, static_cast<MsgBasic>(185), 1);
+    CHECK(battle.cmdArg == 256 + 1573);
 }
