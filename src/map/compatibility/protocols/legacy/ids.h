@@ -45,6 +45,7 @@ auto hasEvent(uint16 zoneId, uint16 eventId) -> bool;
 // Ids that are the same in every zone. Nothing means that the legacy client doesn't have it.
 auto battleMessage(uint16 messageNum) -> std::optional<uint16>;
 auto systemMessage(uint16 messageNum) -> std::optional<uint16>;
+auto title(uint16 titleId) -> std::optional<uint16>;
 
 // The skill in a battle message: below 256 a weapon skill, from there on a monster's move.
 // A move that legacy clients don't have becomes 0, which has no name.

@@ -17,6 +17,7 @@ generated on a machine that has both installs (`tools/compat/`) and read by the 
 | `items.bin` | `PS2ITM01` | bitset | the item ids the 2010 install has | 8,200 B |
 | `battle_messages.bin` | `PS2BTL01` | id table | today's battle message → 2010 message | 904 B, 222 ids |
 | `system_messages.bin` | `PS2SYS01` | id table | today's system message → 2010 message | 20 B, 1 id |
+| `titles.bin` | `PS2TTL01` | id table | today's title → 2010 title | 256 B, 60 ids |
 | `monster_moves.bin` | `PS2MOV01` | id table | today's monster move name → 2010 name | 1,616 B, 400 ids |
 
 `maps.yaml` beside them says where the maps came from and holds the size and SHA-256 of each. If a map is missing,
@@ -176,6 +177,7 @@ it is `limit` or higher. `0xFFFF` as the other id also means it doesn't exist th
 |---|---|---|
 | `battle_messages.bin` | 0x028, 0x029, 0x02D | 0x028 is sent with message 0 and still plays; the others are dropped |
 | `system_messages.bin` | 0x009, 0x053 | the packet is dropped |
+| `titles.bin` | 0x061, 0x0CA | title 0 |
 | `monster_moves.bin` | the move a battle message names (0x028, 0x029, 0x02D) | skill 0, which has no name |
 
 - A monster move's id here is the server's mob skill id less 256. Lower skill ids are weapon skills.

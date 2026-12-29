@@ -214,8 +214,12 @@ auto systemMessage(MapSession*, CBasicPacket& packet) -> Result
 
 // 0x061 - GP_SERV_CLISTATUS
 // Everything after the Mog House field (item level, unity, mastery) is newer than legacy clients.
+// Some titles have another number there. One they don't have is sent as title 0.
 auto cliStatus(MapSession*, CBasicPacket& packet) -> Result
 {
+    auto& title = packet.ref<uint16>(0x44);
+    title       = ids::title(title).value_or(0);
+
     packet.setSize(0x54);
     return Result::Rewritten;
 }

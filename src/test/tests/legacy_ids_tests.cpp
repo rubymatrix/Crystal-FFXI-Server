@@ -226,6 +226,27 @@ TEST_CASE("legacy ids: system messages", "[compatibility]")
     }
 }
 
+TEST_CASE("legacy ids: titles", "[compatibility]")
+{
+    Client client;
+
+    for (const auto& [today, legacy] : { std::pair<uint16, uint16>(1, 1), std::pair<uint16, uint16>(573, 574), std::pair<uint16, uint16>(575, 573), std::pair<uint16, uint16>(700, 0), std::pair<uint16, uint16>(1000, 0) })
+    {
+        INFO(today);
+        CBasicPacket own;
+        setup(own, 0x061, 0x70);
+        own.ref<uint16>(0x44) = today;
+        CHECK(client.get(own) == Result::Rewritten);
+        CHECK(own.ref<uint16>(0x44) == legacy);
+
+        CBasicPacket other;
+        setup(other, 0x0CA, 0x94);
+        other.ref<uint32>(0x90) = today;
+        CHECK(client.get(other) == Result::Rewritten);
+        CHECK(other.ref<uint32>(0x90) == legacy);
+    }
+}
+
 TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compatibility]")
 {
     Client client("30100317_3");
@@ -236,6 +257,12 @@ TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compat
     message.ref<uint16>(0x18) = 655;
     CHECK(client.get(message) != Result::Drop);
     CHECK(message.ref<uint16>(0x18) == 655);
+
+    CBasicPacket title;
+    setup(title, 0x061, 0x70);
+    title.ref<uint16>(0x44) = 573;
+    CHECK(client.get(title) == Result::Rewritten);
+    CHECK(title.ref<uint16>(0x44) == 573);
 
     const auto battle = sendAction(client, ActionCategory::MobSkillFinish, 256 + 1573, static_cast<MsgBasic>(185), 1);
     CHECK(battle.cmdArg == 256 + 1573);

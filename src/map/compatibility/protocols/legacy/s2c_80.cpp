@@ -24,6 +24,7 @@
 // Layouts are in FFXI-PS2 docs/packets/s2c_80.md. Id remapping is done in ids.h.
 
 #include "groups.h"
+#include "ids.h"
 
 #include "map_session.h"
 
@@ -196,16 +197,13 @@ auto equipInspect(MapSession*, CBasicPacket& packet) -> Result
 }
 
 // 0x0CA - GP_SERV_COMMAND_INSPECT_MESSAGE
-// Bounds check the title for legacy clients. A title they don't have is sent as title 0.
+// Some titles have another number on legacy clients. One they don't have is sent as title 0.
 auto inspectMessage(MapSession*, CBasicPacket& packet) -> Result
 {
-    if (packet.ref<uint32>(0x90) >= kTitleCount)
-    {
-        packet.ref<uint32>(0x90) = 0;
-        return Result::Rewritten;
-    }
+    auto& title = packet.ref<uint32>(0x90);
+    title       = title < kTitleCount ? ids::title(static_cast<uint16>(title)).value_or(0) : 0;
 
-    return Result::Pass;
+    return Result::Rewritten;
 }
 
 // 0x0CC - GP_SERV_COMMAND_LINKSHELL_MESSAGE

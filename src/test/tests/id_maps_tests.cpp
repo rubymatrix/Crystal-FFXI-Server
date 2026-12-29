@@ -182,4 +182,12 @@ TEST_CASE("id maps: broken maps are not used", "[compatibility]")
         fs::remove(folder.file("cutscene_map.bin"));
         CHECK(folder.problem().empty());
     }
+
+    SECTION("no titles map at all")
+    {
+        folder.edit("titles.bin:", "other_map.bin:");
+        CHECK(folder.problem() == "titles.bin is not listed in maps.yaml");
+        fs::remove(folder.file("titles.bin"));
+        CHECK(folder.problem().empty());
+    }
 }
