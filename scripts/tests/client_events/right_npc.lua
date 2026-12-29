@@ -35,7 +35,10 @@ local function visit(zone, name, prepare, inside)
     -- The one that stands in the Mog House, or the shopkeeper
     local npc
     for _, entity in ipairs(GetZone(zone):queryEntitiesByName(name)) do
-        if (inside and entity:getZPos() == 1.5) or (not inside and entity:getStatus() == xi.status.NORMAL) then
+        if
+            (inside and entity:getZPos() == 1.5) or
+            (not inside and entity:getStatus() == xi.status.NORMAL)
+        then
             npc = npc or entity
         end
     end
@@ -49,6 +52,7 @@ describe('The right NPC for the 2010 client', function()
             local run = visit(xi.zone[town], 'Moogle', function(player)
                 player:addQuest(xi.questLog.OTHER_AREAS, xi.quest.id.otherAreas.GIVE_A_MOOGLE_A_BREAK)
             end, true)
+
             assert(run.ok, run.why)
             assert(run.events[1] == 30006, 'played ' .. table.concat(run.events, ', '))
         end)
@@ -65,6 +69,7 @@ describe('The right NPC for the 2010 client', function()
         local run = visit(xi.zone.BASTOK_MARKETS, 'Harmodios', function(player)
             player:addQuest(xi.questLog.JEUNO, xi.quest.id.jeuno.COMEBACK_QUEEN)
         end)
+
         assert(run.ok, run.why)
         assert(run.events[1] == 490, 'played ' .. table.concat(run.events, ', '))
     end)

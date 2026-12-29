@@ -14,7 +14,10 @@ local client2010 = require('scripts/tests/client_events/client')
 local probe      = require('scripts/tests/client_events/probe')
 local steps      = require('scripts/tests/client_events/steps')
 
-local M = {}
+local exports = {}
+
+local function doNothing()
+end
 
 local kStory    = os.getenv('ET_STORY')
 -- Lines of "<zone> <event>": events seen to move something on when played on their own (steps.lua). They come first, and
@@ -81,10 +84,10 @@ local function readMoving()
     return set
 end
 
-local Journey = {}
-Journey.__index = Journey
+local journeyClass = {}
+journeyClass.__index = journeyClass
 
-function Journey:note(kind, what, more)
+function journeyClass:note(kind, what, more)
     local line = { story = self.story, mission = self.title or '', kind = kind, what = what }
     for key, value in pairs(more or {}) do
         line[key] = value
@@ -98,7 +101,7 @@ function Journey:note(kind, what, more)
 end
 
 -- What a need is right now for this character. nil when only playing it can tell.
-function Journey:actual(need)
+function journeyClass:actual(need)
     local player = self.player
     local parts  = steps.words(need.key)
     local kind   = parts[1]
@@ -140,7 +143,7 @@ end
 
 -- The needs of a way this character does not meet. The script itself is asked, with what is true of the character: a need
 -- it read but does not care about, or meets in another way than the one noted, is none.
-function Journey:missing(way)
+function journeyClass:missing(way)
     local list, facts, noted = {}, {}, {}
     for _, need in ipairs(way.needs) do
         local actual = self:actual(need)
@@ -168,7 +171,10 @@ function Journey:missing(way)
     local function holds(given)
         return way.replay(function(key)
             -- The outcome of a battle is part of playing it
-            if not given[key] and not (way.how.kind == 'finish' and key:match('^localvar ')) then
+            if
+                not given[key] and
+                not (way.how.kind == 'finish' and key:match('^localvar '))
+            then
                 local actual = self:actual({ key = key })
                 if actual ~= nil then
                     return actual
@@ -210,7 +216,7 @@ function Journey:missing(way)
     return lacks
 end
 
-function Journey:state()
+function journeyClass:state()
     local list = { self.player:getCurrentMission(self.area), self.player:getMissionStatus(self.area) }
     for _, need in ipairs(self.watched) do
         table.insert(list, tostring(self:actual(need)))
@@ -219,11 +225,11 @@ function Journey:state()
     return table.concat(list, ' ')
 end
 
-function Journey:load()
+function journeyClass:load()
     self.ways, self.watched, self.order, self.titles, self.containers = {}, {}, {}, {}, {}
     local files, seen, known = GetContainerFilenamesList(), {}, {}
     for i = 1, #files do
-        local path = files[i]:gsub('\\', '/')
+        local path = files[i]:gsub('[\\]', '/')
         if path:sub(1, #self.folder + 9) == 'scripts/' .. self.folder .. '/' then
             local container = probe.container(files[i])
             local title     = path:match('([^/]+)$')
@@ -268,7 +274,10 @@ function Journey:load()
         end
     end
 
-    table.sort(self.order, function(a, b) return a.title < b.title end)
+    table.sort(self.order, function(a, b)
+        return a.title < b.title
+    end)
+
     for id, title in pairs(self.titles) do
         for _, entry in ipairs(elsewhere(title)) do
             local needs = { { key = 'mission ' .. self.area, value = id } }
@@ -337,7 +346,7 @@ function Journey:load()
 end
 
 -- Does one thing in the world, plays whatever comes of it and notes the mobs that appear
-function Journey:act(way, answers)
+function journeyClass:act(way, answers)
     local spawn   = SpawnMob
     self.appeared = {}
     SpawnMob      = function(id, ...)
@@ -355,7 +364,7 @@ function Journey:act(way, answers)
 end
 
 -- Beats every mob that appeared, for real as far as the server can tell. Returns whether there was one.
-function Journey:beat(name)
+function journeyClass:beat(name)
     local beaten = false
     for _, id in ipairs(self.appeared) do
         local mob = GetMobByID(id)
@@ -364,6 +373,7 @@ function Journey:beat(name)
             self.client:after(function()
                 self.player:claimAndKillMob(mob)
             end)
+
             beaten = true
         end
     end
@@ -373,7 +383,7 @@ function Journey:beat(name)
 end
 
 -- Wins the battle of the instance the player has just been let into. Nobody fights: the server is told it is over.
-function Journey:instance(way, run)
+function journeyClass:instance(way, run)
     local instance = self.player:getInstance()
     if instance:getID() ~= way.instance then
         return run
@@ -399,6 +409,7 @@ function Journey:instance(way, run)
         instance:complete()
         xi.test.world:tick()
     end)
+
     for _, event in ipairs(after.events) do
         table.insert(run.events, event)
     end
@@ -407,7 +418,7 @@ function Journey:instance(way, run)
     return run
 end
 
-function Journey:doIt(way, answers)
+function journeyClass:doIt(way, answers)
     local how, player, client = way.how, self.player, self.client
     local entities = (how.kind == 'talk' or how.kind == 'trade') and steps.entitiesOf(how.zone, how.name) or {}
     local index, option = 1, 0
@@ -419,10 +430,17 @@ function Journey:doIt(way, answers)
             option = need.value
         elseif need.key == 'previous' then
             previous = need.value
-        elseif (need.key == 'x' or need.key == 'y' or need.key == 'z') and not need.usual then
+        elseif
+            (need.key == 'x' or need.key == 'y' or need.key == 'z') and
+            not need.usual
+        then
             place           = place or {}
             place[need.key] = need.value
-        elseif need.value == true and need.key:match('^trade') then
+        elseif
+            type(need.value) == 'boolean' and
+            need.value and
+            need.key:match('^trade')
+        then
             trade = way.trades[need.key]
         end
     end
@@ -474,7 +492,9 @@ function Journey:doIt(way, answers)
         return run
     elseif how.kind == 'area' then
         return client:after(function()
-            InteractionGlobal.onTriggerAreaEnter(player, { getTriggerAreaID = function() return how.name end }, nil, function() end)
+            InteractionGlobal.onTriggerAreaEnter(player, { getTriggerAreaID = function()
+                return how.name
+            end }, nil, doNothing)
         end, answers)
     elseif how.kind == 'kill' then
         self:note('fight', way.name)
@@ -482,7 +502,7 @@ function Journey:doIt(way, answers)
         return client:after(function()
             local mobs = steps.entitiesOf(how.zone, how.name)
             for i = 1, math.max(1, math.min(#mobs, kMaxGroup)) do
-                InteractionGlobal.onMobDeath(steps.fallen(how.name, mobs[i] and mobs[i].id), player, { isKiller = true, noKiller = false }, function() end)
+                InteractionGlobal.onMobDeath(steps.fallen(how.name, mobs[i] and mobs[i].id), player, { isKiller = true, noKiller = false }, doNothing)
             end
         end, answers)
     end
@@ -496,7 +516,7 @@ function Journey:doIt(way, answers)
     end
 
     return client:after(function()
-        InteractionGlobal.onEventFinish(player, how.name, option, player, function() end)
+        InteractionGlobal.onEventFinish(player, how.name, option, player, doNothing)
     end, answers)
 end
 
@@ -528,13 +548,13 @@ local function otherAnswers(run, answers)
     return list
 end
 
-function Journey:recover()
+function journeyClass:recover()
     self.client:recover()
     self.client:enter(self.player:getZoneID())
 end
 
 -- Plays one way until something changes. Returns whether it did.
-function Journey:try(way)
+function journeyClass:try(way)
     local before = self:state()
     local todo   = { {} }
     local count  = 0
@@ -588,7 +608,7 @@ function Journey:try(way)
 end
 
 -- Asks a gate guard for a mission, the way a player does
-function Journey:accept(target)
+function journeyClass:accept(target)
     local guard = self.guard
     if not guard then
         return false
@@ -641,7 +661,7 @@ end
 
 -- Gets a mission the way its own script gives it: from the guard, or after the scenes that come before that, which
 -- may be the last ones of the mission before
-function Journey:obtain(target)
+function journeyClass:obtain(target)
     if self:accept(target) then
         return true
     end
@@ -659,7 +679,11 @@ function Journey:obtain(target)
         local state, moved = self:state(), false
         for _, way in ipairs(self.ways) do
             local title = way.name:match('^%S+')
-            if (title == target.title or title == before) and not tried[way.scene .. state] and #self:missing(way) == 0 then
+            if
+                (title == target.title or title == before) and
+                not tried[way.scene .. state] and
+                #self:missing(way) == 0
+            then
                 tried[way.scene .. state] = true
                 moved = self:try(way)
                 if moved then
@@ -690,7 +714,7 @@ function Journey:obtain(target)
 end
 
 -- What the closest ways on from here still lack
-function Journey:lacking(id)
+function journeyClass:lacking(id)
     local list = {}
     for _, way in ipairs(self.ways) do
         local mine = way.useful
@@ -709,7 +733,10 @@ function Journey:lacking(id)
         end
     end
 
-    table.sort(list, function(a, b) return a[1] < b[1] end)
+    table.sort(list, function(a, b)
+        return a[1] < b[1]
+    end)
+
     local shown = {}
     for i = 1, math.min(3, #list) do
         table.insert(shown, list[i][2])
@@ -720,7 +747,7 @@ end
 
 -- Hands over the smallest thing that opens something new. With ahead, that may be the mission's own progress, as when a
 -- battle that is not fought here would have been won; only ever forward. Returns whether there was one.
-function Journey:gift(tried, ahead)
+function journeyClass:gift(tried, ahead)
     local best, bestMissing, bestJump
     local before = self:state()
     for _, way in ipairs(self.ways) do
@@ -736,10 +763,16 @@ function Journey:gift(tried, ahead)
                     jump = jump + need.value - self:actual(need)
                 end
 
-                if need.value == false or back then
+                if type(need.value) == 'boolean' and not need.value or back then
                     -- Nobody is helped by losing something or being set back
                     usable = false
-                elseif kind == 'mission' or (kind == 'status' and not forward) or kind == 'nation' or kind == 'completed' or (kind == 'quest' and need.value == 0) then
+                elseif
+                    kind == 'mission' or
+                    (kind == 'status' and not forward) or
+                    kind == 'nation' or
+                    kind == 'completed' or
+                    (kind == 'quest' and need.value == 0)
+                then
                     usable = false
                 end
             end
@@ -749,7 +782,10 @@ function Journey:gift(tried, ahead)
             if usable and better and not self.given[way.key] then
                 local onMission = false
                 for _, need in ipairs(way.needs) do
-                    if need.key == 'mission ' .. self.area and need.value == self.player:getCurrentMission(self.area) then
+                    if
+                        need.key == 'mission ' .. self.area and
+                        need.value == self.player:getCurrentMission(self.area)
+                    then
                         onMission = true
                     end
                 end
@@ -783,7 +819,7 @@ function Journey:gift(tried, ahead)
 end
 
 -- Plays from the character's current mission until it changes. Returns whether it did by itself.
-function Journey:mission(id)
+function journeyClass:mission(id)
     local tried, tries, gifts, kills, walked = {}, 0, 0, {}, {}
     self.given = {}
     while self.player:getCurrentMission(self.area) == id and tries < kMaxTries do
@@ -795,7 +831,12 @@ function Journey:mission(id)
                 local kind = way.how.kind
                 local stay = way.how.zone == here and way.useful and (kind == 'kill' or not way.quiet) and kind ~= 'enter' and kind ~= 'after'
                 local done = kind == 'kill' and (kills[way.name] or 0) >= kMaxKills
-                if (stay or not near) and not done and not tried[key] and #self:missing(way) == 0 then
+                if
+                    (stay or not near) and
+                    not done and
+                    not tried[key] and
+                    #self:missing(way) == 0
+                then
                     tried[key] = true
                     tries      = tries + 1
                     if kind == 'kill' then
@@ -840,8 +881,8 @@ function Journey:mission(id)
 end
 
 -- story: { name =, folder =, area =, nation =, guard = { name =, zone = } }
-function M.play(story)
-    local self    = setmetatable({ story = story.name, folder = story.folder, area = story.area, guard = story.guard, failures = 0, moving = readMoving() }, Journey)
+function exports.play(story)
+    local self    = setmetatable({ story = story.name, folder = story.folder, area = story.area, guard = story.guard, failures = 0, moving = readMoving() }, journeyClass)
     self.started = VanadielTime()
     self:load()
     self.player   = xi.test.world:spawnPlayer({ level = 75 })
@@ -860,12 +901,20 @@ function M.play(story)
 
     for _ = 1, 80 do
         local now = self.player:getCurrentMission(self.area)
-        if now == kNone or (finished[now] or 0) >= kMaxVisits or not self.titles[now] then
+        if
+            now == kNone or
+            (finished[now] or 0) >= kMaxVisits or
+            not self.titles[now]
+        then
             local target
             for _, entry in ipairs(self.order) do
                 -- The legs of the journey abroad come from the journey itself, never from the guard
                 local leg = story.guard and entry.id >= 6 and entry.id <= 9
-                if not leg and not finished[entry.id] and not self.player:hasCompletedMission(self.area, entry.id) then
+                if
+                    not leg and
+                    not finished[entry.id] and
+                    not self.player:hasCompletedMission(self.area, entry.id)
+                then
                     target = entry
                     break
                 end
@@ -913,4 +962,4 @@ function M.play(story)
     assert(#stuck == 0 and self.failures == 0, string.format('%d missions finished, %d events failed, stuck in: %s', done, self.failures, table.concat(stuck, ', ')))
 end
 
-return M
+return exports

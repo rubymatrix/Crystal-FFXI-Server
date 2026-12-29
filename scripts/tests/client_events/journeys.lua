@@ -20,13 +20,13 @@ describe('Storylines in the 2010 client', function()
     local only = os.getenv('ET_STORIES')
     for _, story in ipairs(list) do
         if only and not only:find(story.name, 1, true) then
-            goto continue
+            goto skip_to_next
         end
 
         it(story.name, function()
             journey.play(story)
         end)
 
-        ::continue::
+        ::skip_to_next::
     end
 end)

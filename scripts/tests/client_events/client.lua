@@ -65,6 +65,8 @@ local kPatience  = 5
 -- More exchanges than any event needs. Reaching it means the two sides talk in circles.
 local kMaxRounds = 2000
 local kRoom      = 1024 * 1024
+-- What a filter returns to hold a packet back
+local kHeld      = false
 
 local library
 local handle
@@ -86,25 +88,25 @@ local function typeOf(bytes)
 end
 
 ---@class Client2010
-local Client = {}
-Client.__index = Client
+local clientClass = {}
+clientClass.__index = clientClass
 
-local M = { SKIP = 0x40000000 }
+local exports = { SKIP = 0x40000000 }
 
 -- Gives a test player a 2010 client. The client knows nothing until the next zone change.
 -- filter(type, bytes, fromClient) can hold back a packet by returning false: used to prove that the tester notices.
-function M.new(player, filter)
+function exports.new(player, filter)
     open()
     player.packets:useClient('PS2', '20100904_2')
     player.packets:clear()
     library.et_player(handle, player:getID(), player:getTargID(), player:getGender(), player:getNation())
-    return setmetatable({ player = player, filter = filter, counted = 0, lost = {} }, Client)
+    return setmetatable({ player = player, filter = filter, counted = 0, lost = {} }, clientClass)
 end
 
 -- Whether the server's list of the 2010 client's events has this one
-function M.has(zone, event)
-    if not M.events then
-        M.events   = {}
+function exports.has(zone, event)
+    if not exports.events then
+        exports.events   = {}
         local file = assert(io.open('res/compatibility/20100904_2/events.bin', 'rb'))
         local data = file:read('*a')
         file:close()
@@ -120,22 +122,22 @@ function M.has(zone, event)
                 list[u16(at + 6 + i * 2)] = true
             end
 
-            M.events[u16(at)] = list
+            exports.events[u16(at)] = list
             at                = at + 6 + u16(at + 2) * 2
         end
     end
 
-    return M.events[zone] ~= nil and M.events[zone][event] == true
+    return exports.events[zone] ~= nil and exports.events[zone][event] == true
 end
 
-function Client:report()
+function clientClass:report()
     local size = library.et_report(handle, buffer, kRoom)
     assert(size <= kRoom, 'event report too large')
     return assert(loadstring(ffi.string(buffer, size)))()
 end
 
 -- Hands over what the server sent. Returns whether there was anything.
-function Client:receive()
+function clientClass:receive()
     local packets, lost, leaving = self.player.packets:takeTranslated()
     for _, event in ipairs(lost) do
         table.insert(self.lost, event)
@@ -145,7 +147,7 @@ function Client:receive()
         local id = typeOf(bytes)
         local verdict = self.filter and self.filter(id, bytes, false)
         -- A filter may drop a packet (false) or put another in its place
-        if verdict ~= false then
+        if verdict ~= kHeld then
             bytes = type(verdict) == 'string' and verdict or bytes
             library.et_receive(handle, bytes, #bytes)
             if id == 0x00A then
@@ -165,7 +167,7 @@ function Client:receive()
 end
 
 -- Lets both sides talk until the player has to do something, the event ends or a reply is missing.
-function Client:advance()
+function clientClass:advance()
     local waited = 0
     for _ = 1, kMaxRounds do
         local got    = self:receive()
@@ -173,7 +175,7 @@ function Client:advance()
         if status == kStatus.SENDING then
             local size = library.et_send(handle, buffer, kRoom)
             local bytes = ffi.string(buffer, size)
-            if not self.filter or self.filter(typeOf(bytes), bytes, true) ~= false then
+            if not self.filter or self.filter(typeOf(bytes), bytes, true) ~= kHeld then
                 self.player.packets:sendRaw(bytes)
             end
         elseif status == kStatus.SERVER then
@@ -203,11 +205,11 @@ end
 -- How many questions the player goes through every choice in turn
 local kPatience = 40
 
--- Plays the open event, and any that follows at once, to the end. answers are used in order: a choice's number, M.SKIP,
+-- Plays the open event, and any that follows at once, to the end. answers are used in order: a choice's number, SKIP,
 -- a number or a word. Past the end of the list the choice taken least so far in that menu is
 -- taken (some menus only let go once every topic was read), or the window closed if answers.close is set.
 -- Returns { ok, why, events, asked }. ok is only true when the client is back in control and the server agrees.
-function Client:play(answers)
+function clientClass:play(answers)
     answers       = answers or {}
     local run     = { ok = false, events = {}, asked = {} }
     local function finish(ok, why)
@@ -246,9 +248,11 @@ function Client:play(answers)
 
             local menu = table.concat(numbers, ' ')
             if not answer then
-                answer = answers.close and M.SKIP or numbers[1]
+                answer = answers.close and exports.SKIP or numbers[1]
                 for _, number in ipairs(answers.close and {} or numbers) do
-                    if (taken[menu .. ':' .. number] or 0) < (taken[menu .. ':' .. answer] or 0) then
+                    if
+                        (taken[menu .. ':' .. number] or 0) < (taken[menu .. ':' .. answer] or 0)
+                    then
                         answer = number
                     end
                 end
@@ -278,7 +282,7 @@ function Client:play(answers)
         else
             if #self.lost > 0 then
                 local lost = table.concat(self.lost, ', ')
-                local known = M.has(self.player:getZoneID(), self.lost[#self.lost])
+                local known = exports.has(self.player:getZoneID(), self.lost[#self.lost])
                 self.lost  = {}
                 if known then
                     return finish(false, 'the server has no 2010 number for the NPC of event ' .. lost)
@@ -290,6 +294,7 @@ function Client:play(answers)
             local inEvent, why = pcall(function()
                 self.player.events:expectNotInEvent()
             end)
+
             if not inEvent then
                 return finish(false, 'the client is done but the server is not: ' .. tostring(why))
             elseif library.et_busy(handle) ~= 0 then
@@ -304,7 +309,7 @@ function Client:play(answers)
 end
 
 -- Gets the player out of an event that hangs, as logging out and in again would
-function Client:recover()
+function clientClass:recover()
     local player = self.player
     if player:isInEvent() then
         player:release()
@@ -317,12 +322,12 @@ function Client:recover()
 end
 
 -- The player's own Mog House in that town
-function Client:enterMogHouse(zone, answers)
+function clientClass:enterMogHouse(zone, answers)
     self.player:gotoMogHouse(zone)
     return self:play(answers)
 end
 
-function Client:enter(zone, pos, answers)
+function clientClass:enter(zone, pos, answers)
     if pos then
         -- The way a script sends a player somewhere: the position is known before the zone's own scripts run
         self.player:setPos(pos.x, pos.y, pos.z, 0, zone)
@@ -334,12 +339,12 @@ function Client:enter(zone, pos, answers)
 end
 
 -- Runs anything on the server that may start an event, then plays it.
-function Client:after(act, answers)
+function clientClass:after(act, answers)
     act(self.player)
     return self:play(answers)
 end
 
-function Client:walk(npc, place)
+function clientClass:walk(npc, place)
     self.player.entities:moveTo(npc)
     if place then
         self.player:setPos(place.x, place.y, place.z)
@@ -349,7 +354,7 @@ function Client:walk(npc, place)
 end
 
 -- Walks to an NPC and talks to it. place, if given, is where to stand instead of right at the NPC.
-function Client:talk(npc, answers, place)
+function clientClass:talk(npc, answers, place)
     self:walk(npc, place)
     library.et_lock(handle)
     self.player.actions:trigger(self.player.entities:get(npc))
@@ -357,7 +362,7 @@ function Client:talk(npc, answers, place)
 end
 
 -- Trades items the player holds: an item, or { item, count }. Copies that do not stack come out of slots of their own.
-function Client:trade(npc, items, answers, place)
+function clientClass:trade(npc, items, answers, place)
     self:walk(npc, place)
     local entity = self.player.entities:get(npc)
     local packet = ffi.new('ET_TRADE')
@@ -404,7 +409,7 @@ end
 
 -- Tries every way through an event. start() must bring a fresh player to it, play it with the given answers and return
 -- the run; check(run), if given, looks at the server afterwards. Returns every run; complete tells whether limit cut it.
-function M.everyWay(start, check, limit)
+function exports.everyWay(start, check, limit)
     limit      = limit or 60
     local todo = { {} }
     local runs = {}
@@ -420,7 +425,7 @@ function M.everyWay(start, check, limit)
         for i = #answers + 1, #run.asked do
             local asked = run.asked[i]
             if asked.choices then
-                local options = { M.SKIP }
+                local options = { exports.SKIP }
                 for _, number in ipairs(asked.choices) do
                     table.insert(options, number)
                 end
@@ -443,4 +448,4 @@ function M.everyWay(start, check, limit)
     return runs, #todo == 0
 end
 
-return M
+return exports

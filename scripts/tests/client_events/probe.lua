@@ -7,7 +7,7 @@
 -- way its own source suggests, one run per way, and the event it then starts is noted with the answers that led to it.
 -- Nothing in the world changes: whatever a script tries to do to the stand-in player is ignored.
 -----------------------------------
-local M = {}
+local exports = {}
 
 -- Runs per handler before the search is cut off
 local kMaxRuns = 40000
@@ -56,15 +56,15 @@ local function sortedKeys(set)
 end
 
 -- The script as the server runs it. A module that changes a script loads its own copy of it.
-function M.container(file)
-    local name = file:gsub('\\', '/'):gsub('^%./', ''):gsub('%.lua$', '')
+function exports.container(file)
+    local name = file:gsub('[\\]', '/'):gsub('^%./', ''):gsub('%.lua$', '')
     return type(package.loaded[name]) == 'table' and package.loaded[name] or require(file)
 end
 
 -- The files the handlers of a script were written in
 local function sourcesOf(value, known, list)
     if type(value) == 'function' then
-        local source = debug.getinfo(value, 'S').source:gsub('^@', ''):gsub('\\', '/')
+        local source = debug.getinfo(value, 'S').source:gsub('^@', ''):gsub('[\\]', '/')
         if not known[source] and not source:find('scripts/globals/', 1, true) then
             known[source] = true
             table.insert(list, source)
@@ -80,7 +80,7 @@ local function sourcesOf(value, known, list)
 end
 
 -- The mobs a script names, as in its zone's list of ids
-function M.mobNames(mission)
+function exports.mobNames(mission)
     local names = {}
     for _, source in ipairs(sourcesOf(mission.sections, {}, {})) do
         local file = io.open(source, 'r')
@@ -261,11 +261,11 @@ local function readHints(path, mission)
     return hints
 end
 
-local Run = {}
-Run.__index = Run
+local runClass = {}
+runClass.__index = runClass
 
 -- The answer to one question about the player. The same question gets the same answer for the whole run.
-function Run:ask(key, options)
+function runClass:ask(key, options)
     key = key:gsub(' nil$', ' 0')
     local known = self.answers[key]
     if known ~= nil then
@@ -343,22 +343,70 @@ local function playerFor(run, mission, hints, zone, start)
     local ranks   = first(1, hints.numbers)
     local known   =
     {
-        getZoneID        = function() return zone end,
-        getID            = function() return 1 end,
-        getName          = function() return 'Stand-in' end,
-        getObjType       = function() return xi.objType.PC end,
-        isPC             = function() return true end,
-        inMogHouse       = function() return hints.mogHouse end,
-        getMainLvl       = function() return run:ask('level', { 75, 10 }) end,
-        getMainJob       = function() return run:ask('job', first(xi.job.WAR, hints.jobs)) end,
-        getLevelCap      = function() return run:ask('levelcap', { 75, 50, 55, 60, 65, 70 }) end,
-        getFameLevel     = function(_, area) return run:ask('fame ' .. area, { 9, 1 }) end,
-        getGil           = function() return run:ask('gil', { 1000000, 0 }) end,
-        getMeritCount    = function() return run:ask('merits', { 20, 0 }) end,
-        hasStatusEffect  = function(_, id) return run:ask('effect ' .. tostring(id), kFlags) end,
-        hasJob           = function(_, id) return run:ask('hasjob ' .. tostring(id), kFlags) end,
-        getCharSkillLevel = function(_, id) return run:ask('skill ' .. tostring(id), { 3000, 0 }) end,
-        canEquipItem     = function(_, id) return run:ask('canequip ' .. tostring(id), { true, false }) end,
+        getZoneID = function()
+            return zone
+        end,
+
+        getID = function()
+            return 1
+        end,
+
+        getName = function()
+            return 'Stand-in'
+        end,
+
+        getObjType = function()
+            return xi.objType.PC
+        end,
+
+        isPC = function()
+            return true
+        end,
+
+        inMogHouse = function()
+            return hints.mogHouse
+        end,
+
+        getMainLvl = function()
+            return run:ask('level', { 75, 10 })
+        end,
+
+        getMainJob = function()
+            return run:ask('job', first(xi.job.WAR, hints.jobs))
+        end,
+
+        getLevelCap = function()
+            return run:ask('levelcap', { 75, 50, 55, 60, 65, 70 })
+        end,
+
+        getFameLevel = function(_, area)
+            return run:ask('fame ' .. area, { 9, 1 })
+        end,
+
+        getGil = function()
+            return run:ask('gil', { 1000000, 0 })
+        end,
+
+        getMeritCount = function()
+            return run:ask('merits', { 20, 0 })
+        end,
+
+        hasStatusEffect = function(_, id)
+            return run:ask('effect ' .. tostring(id), kFlags)
+        end,
+
+        hasJob = function(_, id)
+            return run:ask('hasjob ' .. tostring(id), kFlags)
+        end,
+
+        getCharSkillLevel = function(_, id)
+            return run:ask('skill ' .. tostring(id), { 3000, 0 })
+        end,
+
+        canEquipItem = function(_, id)
+            return run:ask('canequip ' .. tostring(id), { true, false })
+        end,
+
         getCurrentMission = function(_, area)
             local usual   = area == own and mission.missionId or (area <= 2 and kNone or 0)
             local options = first(usual, run.missions)
@@ -374,38 +422,96 @@ local function playerFor(run, mission, hints, zone, start)
             return run:ask('mission ' .. area, options)
         end,
 
-        getMissionStatus = function(_, area, sub) return run:ask('status ' .. area .. (sub and ' ' .. sub or ''), numbers) end,
-        getCharVar       = function(_, name) return var(name) end,
-        getVar           = function(self, name) return self:getCharVar(name) end,
-        getLocalVar      = function(_, name) return run:ask('localvar ' .. name, name == 'battlefieldWin' and first(0, hints.battles) or numbers) end,
+        getMissionStatus = function(_, area, sub)
+            return run:ask('status ' .. area .. (sub and ' ' .. sub or ''), numbers)
+        end,
+
+        getCharVar = function(_, name)
+            return var(name)
+        end,
+
+        getVar = function(self, name)
+            return self:getCharVar(name)
+        end,
+
+        getLocalVar = function(_, name)
+            return run:ask('localvar ' .. name, name == 'battlefieldWin' and first(0, hints.battles) or numbers)
+        end,
+
         getNation        = function()
             return run:ask('nation', first(home, { [0] = true, [1] = true, [2] = true }))
         end,
 
         getRank          = function(_, nation)
             -- A rank counts for one nation, and the player can only be given one in their own
-            if nation and run:ask('nation', first(nation, { [0] = true, [1] = true, [2] = true })) ~= nation then
+            if
+                nation and
+                run:ask('nation', first(nation, { [0] = true, [1] = true, [2] = true })) ~= nation
+            then
                 return 1
             end
 
             return run:ask('rank', ranks)
         end,
 
-        isClientVersionAfter  = function(_, version, inclusive) return version < kVersion or inclusive == true and version == kVersion end,
-        getChocoboRaisingInfo = function() return nil end,
-        getBattlefield        = function()
-            local id = run:ask('battlefield', first(0, hints.battles))
-            return id ~= 0 and { getID = function() return id end, getLocalVar = function() return 0 end } or nil
+        isClientVersionAfter = function(_, version, inclusive)
+            return version < kVersion or inclusive == true and version == kVersion
         end,
 
-        getRankPoints    = function() return run:ask('points', { 4000, 0 }) end,
-        getRace          = function() return run:ask('race', { 1, 2, 3, 5, 7, 8 }) end,
-        getGender        = function() return run:ask('race', { 1, 2, 3, 5, 7, 8 }) % 2 end,
-        getEquipID       = function(_, slot) return run:ask('equip ' .. slot, { 0, kClothes[slot] or xi.item.BRONZE_SWORD }) end,
-        getFreeSlotsCount = function() return run:ask('space', { 20, 0 }) end,
-        getPreviousZone  = function() return run:ask('previous', first(0, hints.previous)) end,
-        getQuestStatus   = function(_, area, id) return run:ask('quest ' .. area .. ' ' .. tostring(id), { 0, 1, 2 }) end,
-        hasCompletedQuest = function(_, area, id) return run:ask('quest ' .. area .. ' ' .. tostring(id), { 0, 1, 2 }) == 2 end,
+        getChocoboRaisingInfo = function()
+            return nil
+        end,
+
+        getBattlefield        = function()
+            local id = run:ask('battlefield', first(0, hints.battles))
+            if id == 0 then
+                return nil
+            end
+
+            return
+            {
+                getID = function()
+                    return id
+                end,
+
+                getLocalVar = function()
+                    return 0
+                end,
+            }
+        end,
+
+        getRankPoints = function()
+            return run:ask('points', { 4000, 0 })
+        end,
+
+        getRace = function()
+            return run:ask('race', { 1, 2, 3, 5, 7, 8 })
+        end,
+
+        getGender = function()
+            return run:ask('race', { 1, 2, 3, 5, 7, 8 }) % 2
+        end,
+
+        getEquipID = function(_, slot)
+            return run:ask('equip ' .. slot, { 0, kClothes[slot] or xi.item.BRONZE_SWORD })
+        end,
+
+        getFreeSlotsCount = function()
+            return run:ask('space', { 20, 0 })
+        end,
+
+        getPreviousZone = function()
+            return run:ask('previous', first(0, hints.previous))
+        end,
+
+        getQuestStatus = function(_, area, id)
+            return run:ask('quest ' .. area .. ' ' .. tostring(id), { 0, 1, 2 })
+        end,
+
+        hasCompletedQuest = function(_, area, id)
+            return run:ask('quest ' .. area .. ' ' .. tostring(id), { 0, 1, 2 }) == 2
+        end,
+
         hasCompletedMission = function(self, area, id)
             -- As the server does it: these count as completed once a later one is the current one
             if area == xi.mission.log_id.COP or id >= 64 then
@@ -415,24 +521,74 @@ local function playerFor(run, mission, hints, zone, start)
             return run:ask('completed ' .. area .. ' ' .. id, kFlags)
         end,
 
-        hasKeyItem       = function(_, id) return run:ask('keyitem ' .. tostring(id), kFlags) end,
-        hasItem          = function(_, id) return run:ask('item ' .. tostring(id), kFlags) end,
-        findItem         = function(_, id) return run:ask('item ' .. tostring(id), kFlags) or nil end,
-        hasSpell         = function(_, id) return run:ask('spell ' .. tostring(id), kFlags) end,
-        hasTitle         = function(_, id) return run:ask('title ' .. tostring(id), kFlags) end,
-        checkDistance    = function() return run:ask('distance', { 0 }) end,
-        getXPos          = function() return run:ask('x', first(start.x, hints.position.X)) end,
-        getYPos          = function() return run:ask('y', first(start.y, hints.position.Y)) end,
-        getZPos          = function() return run:ask('z', first(start.z, hints.position.Z)) end,
-        getAlliance      = function(self) return { self } end,
-        getParty         = function(self) return { self } end,
-        getZone          = function()
-            return { getWeather = function() return run:ask('weather', first(xi.weather.NONE, hints.weathers)) end,
-                getLocalVar = function(_, name) return run:ask('zonevar ' .. name, kFlags) and 1 or 0 end,
-                queryEntitiesByName = function(_, name) return { run:entity(name) } end, getID = function() return zone end }
+        hasKeyItem = function(_, id)
+            return run:ask('keyitem ' .. tostring(id), kFlags)
         end,
 
-        startEvent       = function(_, id, ...) table.insert(run.started, { id = id, options = { ... } }) end,
+        hasItem = function(_, id)
+            return run:ask('item ' .. tostring(id), kFlags)
+        end,
+
+        findItem = function(_, id)
+            return run:ask('item ' .. tostring(id), kFlags) or nil
+        end,
+
+        hasSpell = function(_, id)
+            return run:ask('spell ' .. tostring(id), kFlags)
+        end,
+
+        hasTitle = function(_, id)
+            return run:ask('title ' .. tostring(id), kFlags)
+        end,
+
+        checkDistance = function()
+            return run:ask('distance', { 0 })
+        end,
+
+        getXPos = function()
+            return run:ask('x', first(start.x, hints.position.X))
+        end,
+
+        getYPos = function()
+            return run:ask('y', first(start.y, hints.position.Y))
+        end,
+
+        getZPos = function()
+            return run:ask('z', first(start.z, hints.position.Z))
+        end,
+
+        getAlliance = function(self)
+            return { self }
+        end,
+
+        getParty = function(self)
+            return { self }
+        end,
+
+        getZone          = function()
+            return
+            {
+                getID = function()
+                    return zone
+                end,
+
+                getWeather = function()
+                    return run:ask('weather', first(xi.weather.NONE, hints.weathers))
+                end,
+
+                getLocalVar = function(_, name)
+                    return run:ask('zonevar ' .. name, kFlags) and 1 or 0
+                end,
+
+                queryEntitiesByName = function(_, name)
+                    return { run:entity(name) }
+                end,
+            }
+        end,
+
+        startEvent = function(_, id, ...)
+            table.insert(run.started, { id = id, options = { ... } })
+        end,
     }
     known.startCutscene         = known.startEvent
     known.startOptionalCutscene = known.startEvent
@@ -456,7 +612,13 @@ local function playerFor(run, mission, hints, zone, start)
                 local key, value = ...
                 run.answers['var ' .. key] = var(key) + value
                 run:change(name, ...)
-            elseif name:match('^set') or name:match('^add') or name:match('^del') or name:match('^complete') or name:match('^increment') then
+            elseif
+                name:match('^set') or
+                name:match('^add') or
+                name:match('^del') or
+                name:match('^complete') or
+                name:match('^increment')
+            then
                 run:change(name, ...)
             end
         end
@@ -473,11 +635,25 @@ local function entityFor(run, name, entities)
     local place = entity or { id = 0, x = 0, y = 0, z = 0 }
     return setmetatable({}, { __index = function(_, method)
         return ({
-            getID   = function() return place.id end,
-            getName = function() return name end,
-            getXPos = function() return place.x end,
-            getYPos = function() return place.y end,
-            getZPos = function() return place.z end,
+            getID = function()
+                return place.id
+            end,
+
+            getName = function()
+                return name
+            end,
+
+            getXPos = function()
+                return place.x
+            end,
+
+            getYPos = function()
+                return place.y
+            end,
+
+            getZPos = function()
+                return place.z
+            end,
         })[method] or function(_, what)
             if method:match('^is') or method:match('^has') then
                 return run:ask('npc.' .. method, kFlags)
@@ -488,12 +664,12 @@ local function entityFor(run, name, entities)
     end })
 end
 
-function Run:entity(name)
+function runClass:entity(name)
     return entityFor(self, name, { { id = 0, x = 0, y = 0, z = 0 } })
 end
 
 -- Notes that a script did something to the player
-function Run:change(name, ...)
+function runClass:change(name, ...)
     local parts = { name }
     for i = 1, select('#', ...) do
         table.insert(parts, tostring((select(i, ...))))
@@ -562,9 +738,15 @@ local function withStandIns(run, act)
         end
     end
 
-    GetMobByID = function(id) return entityFor(run, 'mob', { { id = id, x = 0, y = 0, z = 0 } }) end
+    GetMobByID = function(id)
+        return entityFor(run, 'mob', { { id = id, x = 0, y = 0, z = 0 } })
+    end
+
     GetNPCByID = GetMobByID
-    VanadielHour = function() return run:ask('hour', kHours) end
+    VanadielHour = function()
+        return run:ask('hour', kHours)
+    end
+
     VanadielTOTD = function()
         local hour = VanadielHour()
         return hour < 4 and xi.time.MIDNIGHT or hour < 6 and xi.time.NEW_DAY or hour < 7 and xi.time.DAWN or hour < 17 and xi.time.DAY or
@@ -602,12 +784,12 @@ local function needsOf(run)
 end
 
 -- Whether a zone came after Treasures of Aht Urhgan
-function M.isLater(zone)
+function exports.isLater(zone)
     return zone >= 256 or zone >= 80 and zone < 100 or kLater[zone] or false
 end
 
 -- The mission numbers of a log
-function M.idsOf(area)
+function exports.idsOf(area)
     for name, id in pairs(xi.mission.log_id) do
         if id == area then
             return xi.mission.id[name:lower()]
@@ -618,7 +800,7 @@ end
 -- Every event one handler can start: { { id =, needs = { { key =, value =, usual = } }, trades = } }
 -- The second result has the ways to change the player without an event, in quiet.
 -- how: { kind = 'talk' | 'trade' | 'enter' | 'area' | 'finish' | 'kill' | 'after', name =, zone = }
-function M.search(mission, hints, check, handler, how, entities, maxWays)
+function exports.search(mission, hints, check, handler, how, entities, maxWays)
     local found   = {}
     local order   = {}
     local quiet   = {}
@@ -638,7 +820,7 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
     else
         -- The mission after this one, for what people say once it is done
         local after
-        for _, id in pairs(M.idsOf(mission.areaId)) do
+        for _, id in pairs(exports.idsOf(mission.areaId)) do
             if id > mission.missionId and id ~= kNone and (not after or id < after) then
                 after = id
             end
@@ -653,15 +835,21 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
 
     -- Runs the handler once: along a path of choices, or with fixed(key) as the answer to every question
     local function once(path, fixed)
-        local run    = setmetatable({ path = path, fixed = fixed, answers = {}, trail = {}, started = {}, trades = {}, changes = {}, spawned = {}, times = {}, counts = {}, missions = missions }, Run)
+        local run    = setmetatable({ path = path, fixed = fixed, answers = {}, trail = {}, started = {}, trades = {}, changes = {}, spawned = {}, times = {}, counts = {}, missions = missions }, runClass)
         local start  = entities[1] or { x = 0, y = 0, z = 0 }
         local player = playerFor(run, mission, hints, how.zone, start)
         local ok, result = withStandIns(run, function()
             if check then
                 local args = mission.getCheckArgs and mission:getCheckArgs(player) or {}
-                local vars = setmetatable({}, { __index = function(_, name) return mission:getVar(player, name) end })
+                local vars = setmetatable({}, { __index = function(_, name)
+                    return mission:getVar(player, name)
+                end })
+
                 table.insert(args, vars)
-                table.insert(args, setmetatable({}, { __index = function(_, name) return player:getVar(name) end }))
+                table.insert(args, setmetatable({}, { __index = function(_, name)
+                    return player:getVar(name)
+                end }))
+
                 if not check(player, unpack(args)) then
                     return nil
                 end
@@ -675,7 +863,9 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
                 local previous = next(hints.previous) and run:ask('previous', first(0, hints.previous)) or 0
                 return handler(player, previous)
             elseif how.kind == 'area' then
-                return handler(player, { getTriggerAreaID = function() return how.name end })
+                return handler(player, { getTriggerAreaID = function()
+                    return how.name
+                end })
             elseif how.kind == 'kill' then
                 return handler(entityFor(run, how.name, entities), player, { isKiller = true, noKiller = false })
             elseif how.kind == 'finish' then
@@ -691,12 +881,18 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
             return handler(player, entityFor(run, how.name, entities), setmetatable({}, { __index = function(_, name)
                 if name == 'getItem' then
                     return function()
-                        return { getWeaponskillPoints = function() return run:ask('tradepoints', { 0, 300 }) end }
+                        return { getWeaponskillPoints = function()
+                            return run:ask('tradepoints', { 0, 300 })
+                        end }
                     end
                 elseif name == 'getItemQty' then
-                    return function(_, id) return quantity(id) end
+                    return function(_, id)
+                        return quantity(id)
+                    end
                 elseif name == 'hasItemQty' then
-                    return function(_, id, wanted) return quantity(id, wanted) >= wanted end
+                    return function(_, id, wanted)
+                        return quantity(id, wanted) >= wanted
+                    end
                 elseif name == 'getItemCount' then
                     return function()
                         local all = 0
@@ -708,7 +904,9 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
                     end
                 end
 
-                return function(_, ...) return run:ask('other trade.' .. name .. ' ' .. tostring((...)), { 0 }) end
+                return function(_, ...)
+                    return run:ask('other trade.' .. name .. ' ' .. tostring((...)), { 0 })
+                end
             end }))
         end)
 
@@ -754,7 +952,11 @@ function M.search(mission, hints, check, handler, how, entities, maxWays)
         runs         = runs + 1
 
         local changes = table.concat(run.changes, ', ')
-        if #run.started == 0 and (changes ~= '' or #run.spawned > 0) and not quiet[changes .. tostring(run.answers.npc)] then
+        if
+            #run.started == 0 and
+            (changes ~= '' or #run.spawned > 0) and
+            not quiet[changes .. tostring(run.answers.npc)]
+        then
             quiet[changes .. tostring(run.answers.npc)] = true
             table.insert(quiet, { quiet = true, changes = changes, spawned = run.spawned, needs = needsOf(run), trades = run.trades, replay = replayFor(nil) })
         end
@@ -820,12 +1022,12 @@ end
 
 -- Goes through every handler of a mission or quest that can start an event.
 -- visit(how, ways, state, section) is called for each. entitiesOf(zone, name) lists the real NPCs of that name.
-function M.each(mission, path, entitiesOf, visit, maxWays)
+function exports.each(mission, path, entitiesOf, visit, maxWays)
     local hints = readHints(path, mission)
     for number, section in ipairs(mission.sections) do
         local zones = {}
         for zone in pairs(section) do
-            if type(zone) == 'number' and not M.isLater(zone) then
+            if type(zone) == 'number' and not exports.isLater(zone) then
                 table.insert(zones, zone)
             end
         end
@@ -837,13 +1039,16 @@ function M.each(mission, path, entitiesOf, visit, maxWays)
                 table.insert(names, name)
             end
 
-            table.sort(names, function(a, b) return tostring(a) < tostring(b) end)
+            table.sort(names, function(a, b)
+                return tostring(a) < tostring(b)
+            end)
+
             for _, name in ipairs(names) do
                 local entry = section[zone][name]
                 local function go(kind, what, handler, entities)
                     if handler then
                         local how = { kind = kind, name = what, zone = zone }
-                        local ways, state = M.search(mission, hints, section.check, handler, how, entities or {}, maxWays)
+                        local ways, state = exports.search(mission, hints, section.check, handler, how, entities or {}, maxWays)
                         visit(how, ways, state, number, section)
                     end
                 end
@@ -863,7 +1068,11 @@ function M.each(mission, path, entitiesOf, visit, maxWays)
                             go('finish', event, handler)
                         end
                     end
-                elseif name ~= 'onEventUpdate' and name ~= 'onZoneOut' and name ~= 'onTriggerAreaLeave' then
+                elseif
+                    name ~= 'onEventUpdate' and
+                    name ~= 'onZoneOut' and
+                    name ~= 'onTriggerAreaLeave'
+                then
                     if type(entry) == 'function' or (type(entry) == 'table' and entry.type) then
                         go('talk', name, entry, entitiesOf(zone, name))
                     elseif type(entry) == 'table' then
@@ -877,4 +1086,4 @@ function M.each(mission, path, entitiesOf, visit, maxWays)
     end
 end
 
-return M
+return exports

@@ -40,13 +40,17 @@ describe('Events in the 2010 client', function()
     end)
 
     it('plays every choice of a conversation', function()
-        local runs, complete = client2010.everyWay(function(answers)
+        local function talk(answers)
             local _, client = spawn({})
             mustPass(client:enter(xi.zone.BASTOK_MINES))
             return client:talk('Arva', answers)
-        end, function(run)
+        end
+
+        local function check(run)
             mustPlay(run, 3)
-        end)
+        end
+
+        local runs, complete = client2010.everyWay(talk, check)
 
         assert(complete and #runs > 1, 'expected more than one way through')
     end)
@@ -128,6 +132,7 @@ describe('Broken events in the 2010 client', function()
         local player, client = spawn({}, function(id, _, fromClient)
             return not broken or fromClient or (id ~= kReleased and id ~= 0x05C)
         end)
+
         mustPass(client:enter(xi.zone.BASTOK_MINES))
         broken = true
         mustFail(client:after(function()
@@ -155,6 +160,7 @@ describe('Broken events in the 2010 client', function()
         local _, client = spawn({}, function(id, _, fromClient)
             return not fromClient or id ~= kEventEnd
         end)
+
         mustPass(client:enter(xi.zone.METALWORKS))
         mustFail(client:talk('Abbudin'), 'the client is done but the server is not')
     end)
@@ -166,6 +172,7 @@ describe('Broken events in the 2010 client', function()
         local _, client = spawn({}, function(id)
             return not broken or id ~= kReleased
         end)
+
         mustPass(client:enter(xi.zone.METALWORKS))
         mustPass(client:talk(kDoor))
         broken = true

@@ -9,7 +9,10 @@
 local client2010 = require('scripts/tests/client_events/client')
 local probe      = require('scripts/tests/client_events/probe')
 
-local M = {}
+local exports = {}
+
+local function doNothing()
+end
 
 local kSteps    = os.getenv('ET_STEPS')
 -- Ways through one event that are played live. The client-only sweep tries the rest.
@@ -35,7 +38,9 @@ local function toJson(value)
 
         return '{' .. table.concat(list, ',') .. '}'
     elseif type(value) == 'string' then
-        return '"' .. value:gsub('[%c"\\]', function(char) return string.format('\\u%04x', char:byte()) end) .. '"'
+        return '"' .. value:gsub('[%c"\\]', function(char)
+            return string.format('\\u%04x', char:byte())
+        end) .. '"'
     end
 
     return tostring(value)
@@ -82,10 +87,22 @@ local kGive =
         end
     end,
 
-    levelcap  = function(player, value) player:setLevelCap(value) end,
-    gil       = function(player, value) player:setGil(value) end,
-    merits    = function(player, value) player:setMerits(value) end,
-    skill     = function(player, value, id) player:setSkillLevel(id, value) end,
+    levelcap = function(player, value)
+        player:setLevelCap(value)
+    end,
+
+    gil = function(player, value)
+        player:setGil(value)
+    end,
+
+    merits = function(player, value)
+        player:setMerits(value)
+    end,
+
+    skill = function(player, value, id)
+        player:setSkillLevel(id, value)
+    end,
+
     canequip  = function(player, value, id)
         if value and not player:canEquipItem(id, true) then
             for job = xi.job.WAR, xi.job.SCH do
@@ -112,11 +129,26 @@ local kGive =
         end
     end,
 
-    var       = function(player, value, ...) player:setCharVar(table.concat({ ... }, ' '), value) end,
-    localvar  = function(player, value, ...) player:setLocalVar(table.concat({ ... }, ' '), value) end,
-    nation    = function(player, value) player:setNation(value) end,
-    rank      = function(player, value) player:setRank(math.max(value, 1)) end,
-    points    = function(player, value) player:setRankPoints(value) end,
+    var = function(player, value, ...)
+        player:setCharVar(table.concat({ ... }, ' '), value)
+    end,
+
+    localvar = function(player, value, ...)
+        player:setLocalVar(table.concat({ ... }, ' '), value)
+    end,
+
+    nation = function(player, value)
+        player:setNation(value)
+    end,
+
+    rank = function(player, value)
+        player:setRank(math.max(value, 1))
+    end,
+
+    points = function(player, value)
+        player:setRankPoints(value)
+    end,
+
     completed = function(player, value, area, id)
         if value and not player:hasCompletedMission(area, id) then
             -- The server only completes the mission a player is on
@@ -201,7 +233,15 @@ local function split(way)
             elseif kind == 'zonevar' or kind == 'npc.getLocalVar' then
                 played[kind] = played[kind] or {}
                 table.insert(played[kind], { parts[1], tonumber(need.value) or need.value and 1 or 0 })
-            elseif not need.usual or kind == 'npc' or kind == 'hour' or kind == 'previous' or kind == 'x' or kind == 'y' or kind == 'z' then
+            elseif
+                not need.usual or
+                kind == 'npc' or
+                kind == 'hour' or
+                kind == 'previous' or
+                kind == 'x' or
+                kind == 'y' or
+                kind == 'z'
+            then
                 played[kind] = need.value
             end
         elseif not need.usual and need.value then
@@ -277,7 +317,7 @@ local function contains(list, value)
 end
 
 -- Gives the player one line of a trade
-function M.hand(player, item)
+function exports.hand(player, item)
     if item[1] == 'gil' or item[1] == xi.item.GIL then
         item[1] = xi.item.GIL
         player:addGil(item[2])
@@ -294,7 +334,7 @@ function M.hand(player, item)
 end
 
 -- A mob the player has just beaten. The fight itself is not played.
-function M.fallen(name, id)
+function exports.fallen(name, id)
     return setmetatable({}, { __index = function(_, method)
         return function()
             if method == 'getName' then
@@ -313,10 +353,15 @@ local function inTheWay(mission, zone, name, event, needs, done)
     local files = GetContainerFilenamesList()
     for i = 1, #files do
         local other = probe.container(files[i])
-        if other.questId and not contains(done, other) and not (other.areaId == mission.areaId and other.questId == mission.questId) and not needs:find('quest ' .. other.areaId .. ' ' .. other.questId .. '=', 1, true) then
+        if
+            other.questId and
+            not contains(done, other) and
+            not (other.areaId == mission.areaId and other.questId == mission.questId) and
+            not needs:find('quest ' .. other.areaId .. ' ' .. other.questId .. '=', 1, true)
+        then
             for _, section in ipairs(other.sections) do
                 if section[zone] and section[zone][name] then
-                    local path = files[i]:gsub('\\', '/')
+                    local path = files[i]:gsub('[\\]', '/')
                     local file = io.open(path:match('%.lua$') and path or path .. '.lua', 'r')
                     local text = file and file:read('*a') or ''
                     if file then
@@ -343,7 +388,11 @@ local function clearMobs(mission, zone)
 
     for name, id in pairs(zones[zone] and zones[zone].mob or {}) do
         for _, mob in ipairs(mission.testMobs[name] and (type(id) == 'table' and id or { id }) or {}) do
-            if type(mob) == 'number' and GetMobByID(mob) and GetMobByID(mob):isSpawned() then
+            if
+                type(mob) == 'number' and
+                GetMobByID(mob) and
+                GetMobByID(mob):isSpawned()
+            then
                 DespawnMob(mob)
             end
         end
@@ -394,7 +443,10 @@ local function play(mission, how, way, groups, played, entities, answers, done)
         if #run.events == 0 and kInstances[played.previous] then
             -- The test player cannot stand in an instance of its own, so the zone is told where the player came from
             run = client:after(function()
-                local event = InteractionGlobal.onZoneIn(player, played.previous, function() return -1 end)
+                local event = InteractionGlobal.onZoneIn(player, played.previous, function()
+                    return -1
+                end)
+
                 if type(event) == 'number' and event > 0 then
                     player:startEvent(event)
                 end
@@ -412,7 +464,10 @@ local function play(mission, how, way, groups, played, entities, answers, done)
         if how.kind == 'talk' or how.kind == 'trade' then
             local entity = entities[played.npc or 1]
             -- Some things only show in fair weather
-            if GetNPCByID(entity.id) and GetNPCByID(entity.id):getStatus() ~= xi.status.NORMAL then
+            if
+                GetNPCByID(entity.id) and
+                GetNPCByID(entity.id):getStatus() ~= xi.status.NORMAL
+            then
                 player:setWeather(xi.weather.NONE)
             end
 
@@ -430,7 +485,7 @@ local function play(mission, how, way, groups, played, entities, answers, done)
                 local items = {}
                 for _, item in ipairs(played.trade or { { xi.item.FLINT_STONE, 1 } }) do
                     item.points = played.tradepoints
-                    M.hand(player, item)
+                    exports.hand(player, item)
                     table.insert(items, item)
                 end
 
@@ -458,15 +513,17 @@ local function play(mission, how, way, groups, played, entities, answers, done)
             end
         elseif how.kind == 'area' then
             run = client:after(function()
-                InteractionGlobal.onTriggerAreaEnter(player, { getTriggerAreaID = function() return how.name end }, nil, function() end)
+                InteractionGlobal.onTriggerAreaEnter(player, { getTriggerAreaID = function()
+                    return how.name
+                end }, nil, doNothing)
             end, answers)
         elseif how.kind == 'kill' then
             run = client:after(function()
-                InteractionGlobal.onMobDeath(M.fallen(how.name), player, { isKiller = true, noKiller = false }, function() end)
+                InteractionGlobal.onMobDeath(exports.fallen(how.name), player, { isKiller = true, noKiller = false }, doNothing)
             end, answers)
         else
             run = client:after(function()
-                InteractionGlobal.onEventFinish(player, how.name, played.option or 0, player, function() end)
+                InteractionGlobal.onEventFinish(player, how.name, played.option or 0, player, doNothing)
             end, answers)
         end
     end
@@ -492,7 +549,11 @@ local function playStep(mission, path, how, way, entities)
     way.label = string.format('%s %s %s', path, how.kind, tostring(how.name or ''))
 
     local groups, played, why = split(way)
-    if not why and (how.kind == 'talk' or how.kind == 'trade') and #entities == 0 then
+    if
+        not why and
+        (how.kind == 'talk' or how.kind == 'trade') and
+        #entities == 0
+    then
         why = 'no NPC of this name in the zone'
     end
 
@@ -547,6 +608,7 @@ local function playStep(mission, path, how, way, entities)
 
             return play(mission, how, way, groups, played, entities, answers, done)
         end, nil, kMaxPaths)
+
         step.complete = complete
         for _, run in ipairs(runs) do
             table.insert(step.paths, { ok = run.ok, why = run.why or '', events = run.events, answers = run.answers, moved = run.moved, again = run.again, choices = #run.asked })
@@ -563,6 +625,7 @@ local function playStep(mission, path, how, way, entities)
             step.why     = 'expected ' .. way.id .. ', played ' .. (runs[1].events[1] and table.concat(runs[1].events, ',') or 'nothing') .. (runs[1].why and ': ' .. runs[1].why or '')
         end
     end)
+
     if not ok then
         step.verdict, step.why = 'broken', tostring(trouble)
     end
@@ -575,8 +638,8 @@ local loaded = {}
 
 -- The NPCs that also exist for the 2010 client. The file gives each of today's numbers its number there, or 0xFFFF.
 local function numbersOf(zone)
-    if not M.numbers then
-        M.numbers  = {}
+    if not exports.numbers then
+        exports.numbers  = {}
         local file = assert(io.open('res/compatibility/20100904_2/entity_map.bin', 'rb'))
         local data = file:read('*a')
         file:close()
@@ -588,12 +651,12 @@ local function numbersOf(zone)
         local at = 12
         for _ = 1, u16(8) do
             local count        = u16(at + 2) + u16(at + 4) * 65536
-            M.numbers[u16(at)] = { at = at + 6, count = count, u16 = u16 }
+            exports.numbers[u16(at)] = { at = at + 6, count = count, u16 = u16 }
             at                 = at + 6 + count * 2
         end
     end
 
-    return M.numbers[zone]
+    return exports.numbers[zone]
 end
 
 local function isKnown(zone, id)
@@ -643,7 +706,12 @@ local function isPossible(way, entities)
         end
 
         -- A copy of an NPC that nobody can see, next to one that can be
-        if need.key == 'npc' and entities[need.value] and entities[need.value].hidden and not entities[1].hidden then
+        if
+            need.key == 'npc' and
+            entities[need.value] and
+            entities[need.value].hidden and
+            not entities[1].hidden
+        then
             return false
         end
     end
@@ -652,18 +720,25 @@ local function isPossible(way, entities)
 end
 
 -- One test per script under scripts/<folder>/, which plays every step of it
-function M.folder(folder)
+function exports.folder(folder)
     local files = GetContainerFilenamesList()
     for i = 1, #files do
-        local path = files[i]:gsub('\\', '/')
-        if (not kOnly or path:find(kOnly:match('^%S+'), 1, true)) and path:sub(1, #folder + 9) == 'scripts/' .. folder .. '/' then
+        local path = files[i]:gsub('[\\]', '/')
+        if
+            (not kOnly or path:find(kOnly:match('^%S+'), 1, true)) and
+            path:sub(1, #folder + 9) == 'scripts/' .. folder .. '/'
+        then
             it(path:sub(9), function()
                 local container = probe.container(files[i])
                 local source    = path:match('%.lua$') and path or path .. '.lua'
                 local count, bad = 0, {}
                 for _, section in ipairs(container.sections) do
                     for zone in pairs(section) do
-                        if type(zone) == 'number' and not probe.isLater(zone) and (not kOnly or path:find(kOnly:match('^%S+'), 1, true)) then
+                        if
+                            type(zone) == 'number' and
+                            not probe.isLater(zone) and
+                            (not kOnly or path:find(kOnly:match('^%S+'), 1, true))
+                        then
                             entitiesOf(zone)
                         end
                     end
@@ -677,8 +752,12 @@ function M.folder(folder)
 
                     for _, way in ipairs(ways) do
                         local entities = (how.kind == 'talk' or how.kind == 'trade') and entitiesOf(how.zone, how.name) or {}
-                        if not isPossible(way, entities) or kOnly and kOnly:match('^%S+ (.*)$') ~= tostring(how.name) .. ' ' .. way.id then
-                            goto continue
+                        if
+                            not isPossible(way, entities) or
+                            kOnly and
+                            kOnly:match('^%S+ (.*)$') ~= tostring(how.name) .. ' ' .. way.id
+                        then
+                            goto skip_to_next
                         end
 
                         local step     = playStep(container, path:sub(9), how, way, entities)
@@ -687,9 +766,10 @@ function M.folder(folder)
                             table.insert(bad, string.format('zone %d %s %s event %d: %s, %s', how.zone, how.kind, tostring(how.name), way.id, step.verdict, tostring(step.why)))
                         end
 
-                        ::continue::
+                        ::skip_to_next::
                     end
                 end)
+
                 assert(#bad == 0, string.format('%d of %d steps:\n%s', #bad, count, table.concat(bad, '\n')))
             end)
         end
@@ -697,9 +777,9 @@ function M.folder(folder)
 end
 
 -- For journey.lua
-M.toJson     = toJson
-M.words      = words
-M.give       = kGive
-M.entitiesOf = entitiesOf
+exports.toJson     = toJson
+exports.words      = words
+exports.give       = kGive
+exports.entitiesOf = entitiesOf
 
-return M
+return exports
