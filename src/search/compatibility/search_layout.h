@@ -85,6 +85,9 @@ struct SearchClient
     }
 };
 
+// Reads every release's item map, so that a bad one is logged at startup
+void loadSearchItems();
+
 auto searchClient(std::string_view version) -> SearchClient;
 
 namespace protocols

@@ -21,10 +21,14 @@
 
 #include "search_layout.h"
 
+#include "compatibility/map_files.h"
+
 #include "common/logging.h"
 
 #include <memory>
+#include <tuple>
 #include <unordered_map>
+#include <utility>
 
 namespace compatibility
 {
@@ -41,6 +45,26 @@ auto layoutsByProtocol() -> const std::unordered_map<std::string, const SearchLa
     return all;
 }
 
+// The items in a release's items.bin. Without a good file the set is empty, so its auction lists are too: the map
+// server refuses that client version anyway.
+auto readItems(const Release& release) -> ItemSet
+{
+    const auto files = readMapFiles("res/compatibility/" + release.version.text, release.version.text, { "items.bin" });
+    if (!files.problem.empty())
+    {
+        ShowErrorFmt("compatibility: auction lists for client version {} are empty, its item map can't be used: {}", release.version.text, files.problem);
+        return {};
+    }
+
+    auto items = ItemSet::parse(files.bytes("items.bin"));
+    if (!items)
+    {
+        ShowErrorFmt("compatibility: auction lists for client version {} are empty, its items.bin is not a valid map", release.version.text);
+        return {};
+    }
+    return std::move(*items);
+}
+
 // Each release's items, loaded once (only for releases whose layout filters items)
 auto itemsByRelease() -> const std::unordered_map<const Release*, std::unique_ptr<ItemSet>>&
 {
@@ -51,7 +75,7 @@ auto itemsByRelease() -> const std::unordered_map<const Release*, std::unique_pt
         {
             if (searchLayoutFor(r.protocol).filterItems)
             {
-                out.emplace(&r, std::make_unique<ItemSet>(r.path("items.bin")));
+                out.emplace(&r, std::make_unique<ItemSet>(readItems(r)));
             }
         }
         return out;
@@ -75,6 +99,11 @@ auto searchLayoutFor(const std::string_view protocol) -> const SearchLayout&
         return *it->second;
     }
     return todaysSearchLayout();
+}
+
+void loadSearchItems()
+{
+    std::ignore = itemsByRelease();
 }
 
 auto searchClient(const std::string_view version) -> SearchClient

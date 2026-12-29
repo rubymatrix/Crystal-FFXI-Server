@@ -21,36 +21,39 @@
 
 #include "item_set.h"
 
-#include "common/logging.h"
-
 #include <cstring>
-#include <fstream>
 
 namespace compatibility
 {
 
-ItemSet::ItemSet(const std::string& path)
+namespace
 {
-    std::ifstream f(path, std::ios::binary);
-    char          magic[8] = {};
-    bits_.resize(0x2000);
-    if (!f.read(magic, sizeof(magic)) || std::memcmp(magic, "PS2ITM01", 8) != 0 ||
-        !f.read(reinterpret_cast<char*>(bits_.data()), static_cast<std::streamsize>(bits_.size())))
+
+constexpr size_t kMagicSize = 8;
+constexpr size_t kBitsSize  = 0x2000;
+
+} // namespace
+
+auto ItemSet::parse(const std::span<const uint8> file) -> std::optional<ItemSet>
+{
+    if (file.size() != kMagicSize + kBitsSize || std::memcmp(file.data(), "PS2ITM01", kMagicSize) != 0)
     {
-        ShowWarningFmt("compatibility: {} missing or invalid; items are not filtered", path);
-        bits_.clear();
-        return;
+        return std::nullopt;
     }
-    ShowInfoFmt("compatibility: {} loaded", path);
+
+    ItemSet    out;
+    const auto bits = file.subspan(kMagicSize);
+    out.bits_.assign(bits.begin(), bits.end());
+    return out;
 }
 
 auto ItemSet::has(const uint16 itemId) const -> bool
 {
-    if (itemId == 0 || itemId == 0xFFFF || bits_.empty())
+    if (itemId == 0 || itemId == 0xFFFF)
     {
         return true;
     }
-    return (bits_[itemId >> 3] & (1u << (itemId & 7))) != 0;
+    return !bits_.empty() && (bits_[itemId >> 3] & (1u << (itemId & 7))) != 0;
 }
 
 } // namespace compatibility

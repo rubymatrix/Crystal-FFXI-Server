@@ -28,6 +28,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -42,17 +43,26 @@
 //     events.bin        "PS2EVT01"  event numbers each zone's old event files carry
 //     cutscene_map.bin  "PS2CUT01"  old event -> the actors it uses, as old indexes (compatibility/cutscene.h)
 //
-// A missing file turns its remapping off (ids pass unchanged, nothing is filtered) with a warning.
+// maps.yaml lists them with their checksums (compatibility/map_files.h). If a map is missing or damaged, none of them
+// are used: problem() says what is wrong, and the map server refuses the version's logins.
 // cutscene_map.bin is optional (only clients that request cutscene actors one by one need it): without it, no
 // actors are sent ahead.
 
 namespace compatibility
 {
 
+struct MapFiles;
+
 class IdMaps
 {
 public:
-    explicit IdMaps(std::string dir);
+    IdMaps(const std::string& folder, std::string_view version);
+
+    // What is wrong with the maps, empty when they can be used
+    auto problem() const -> const std::string&
+    {
+        return problem_;
+    }
 
     auto dialog(uint16 zoneId, uint16 messageId) const -> std::optional<uint16>;
     auto hasZone(uint16 zoneId) const -> bool;
@@ -76,10 +86,12 @@ public:
 private:
     using ZoneTable = std::unordered_map<uint16, std::vector<uint16>>;
 
+    auto load(const MapFiles& files) -> std::string;
+
     static auto lookup(const ZoneTable& maps, uint16 zoneId, uint16 id) -> std::optional<uint16>;
     auto        remapUniqueNo(uint32 uniqueNo, bool toOld) const -> std::optional<uint32>;
 
-    std::string dir_;
+    std::string problem_;
     ZoneTable   dialog_;
     ZoneTable   entity_;
     ZoneTable   entityReverse_;

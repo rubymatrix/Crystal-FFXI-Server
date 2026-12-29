@@ -21,11 +21,12 @@
 
 #include "id_maps.h"
 
+#include "compatibility/map_files.h"
+
 #include "common/logging.h"
 
 #include <algorithm>
 #include <cstring>
-#include <fstream>
 #include <utility>
 
 namespace compatibility
@@ -37,40 +38,54 @@ namespace
 constexpr uint16 kNone              = 0xFFFF;
 constexpr uint16 kFirstDynamicIndex = 0x400; // players from here, then pets/trusts
 
-// A per-zone table: 8-byte magic, u32 zones, then per zone u16 zone, u32 n, u16 values[n].
-// Returns false (with a warning ending in whenOff) when the file is missing or not what it should be. An optional
-// file that is missing only gets an info line.
-auto readZoneTable(const std::string& path, const char* magicExpected, std::unordered_map<uint16, std::vector<uint16>>& out, const char* whenOff = "its ids are not remapped", const bool optional = false) -> bool
+// A per-zone table: 8-byte magic, u32 zones, then per zone u16 zone, u32 n, u16 values[n]. Returns nothing when the
+// file is anything else.
+auto parseZoneTable(const std::span<const uint8> file, const char* magic) -> std::optional<std::unordered_map<uint16, std::vector<uint16>>>
 {
-    std::ifstream f(path, std::ios::binary);
-    if (optional && !f.is_open())
+    size_t     at   = 0;
+    const auto take = [&](void* to, const size_t size) -> bool
     {
-        ShowInfoFmt("compat: {} not present; {}", path, whenOff);
-        return false;
+        if (file.size() - at < size)
+        {
+            return false;
+        }
+        if (size != 0)
+        {
+            std::memcpy(to, file.data() + at, size);
+        }
+        at += size;
+        return true;
+    };
+
+    char   found[8] = {};
+    uint32 count    = 0;
+    if (!take(found, sizeof(found)) || std::memcmp(found, magic, sizeof(found)) != 0 || !take(&count, sizeof(count)))
+    {
+        return std::nullopt;
     }
 
-    char   magic[8] = {};
-    uint32 count    = 0;
-    if (!f.read(magic, sizeof(magic)) || std::memcmp(magic, magicExpected, 8) != 0 || !f.read(reinterpret_cast<char*>(&count), 4))
-    {
-        ShowWarningFmt("compat: {} missing or invalid; {}", path, whenOff);
-        return false;
-    }
+    std::unordered_map<uint16, std::vector<uint16>> out;
     for (uint32 i = 0; i < count; ++i)
     {
         uint16 zone = 0;
         uint32 n    = 0;
-        if (!f.read(reinterpret_cast<char*>(&zone), 2) || !f.read(reinterpret_cast<char*>(&n), 4) || n > 0x10000)
+        if (!take(&zone, sizeof(zone)) || !take(&n, sizeof(n)) || n > 0x10000)
         {
-            ShowWarningFmt("compat: {} truncated after {} zones", path, i);
-            return true;
+            return std::nullopt;
         }
+
         auto& values = out[zone];
         values.resize(n);
-        f.read(reinterpret_cast<char*>(values.data()), static_cast<std::streamsize>(n) * 2);
+        if (!take(values.data(), values.size() * sizeof(uint16)))
+        {
+            return std::nullopt;
+        }
     }
-    ShowInfoFmt("compat: {}: {} zones", path, count);
-    return true;
+    if (at != file.size())
+    {
+        return std::nullopt;
+    }
+    return out;
 }
 
 auto cutsceneKey(const uint16 zoneId, const uint16 eventId) -> uint32
@@ -80,62 +95,76 @@ auto cutsceneKey(const uint16 zoneId, const uint16 eventId) -> uint32
 
 } // namespace
 
-IdMaps::IdMaps(std::string dir)
-: dir_(std::move(dir))
+IdMaps::IdMaps(const std::string& folder, const std::string_view version)
 {
-    readZoneTable(dir_ + "/dialog_map.bin", "PS2DLG01", dialog_);
+    const auto files = readMapFiles(folder, version, { "dialog_map.bin", "entity_map.bin", "events.bin", "items.bin", "cutscene_map.bin" });
+    problem_         = files.problem.empty() ? load(files) : files.problem;
+}
 
-    if (readZoneTable(dir_ + "/entity_map.bin", "PS2ENT01", entity_))
+auto IdMaps::load(const MapFiles& files) -> std::string
+{
+    auto dialog = parseZoneTable(files.bytes("dialog_map.bin"), "PS2DLG01");
+    auto entity = parseZoneTable(files.bytes("entity_map.bin"), "PS2ENT01");
+    auto events = parseZoneTable(files.bytes("events.bin"), "PS2EVT01");
+    auto items  = ItemSet::parse(files.bytes("items.bin"));
+    if (!dialog || !entity || !events || !items)
     {
-        for (const auto& [zone, map] : entity_)
+        return fmt::format("{} is not a valid map", !dialog ? "dialog_map.bin" : !entity ? "entity_map.bin"
+                                                                             : !events   ? "events.bin"
+                                                                                         : "items.bin");
+    }
+    dialog_ = std::move(*dialog);
+    entity_ = std::move(*entity);
+    events_ = std::move(*events);
+    items_  = std::move(*items);
+
+    for (const auto& [zone, map] : entity_)
+    {
+        auto& rev = entityReverse_[zone];
+        for (uint32 k = 0; k < map.size(); ++k)
         {
-            auto& rev = entityReverse_[zone];
-            for (uint32 k = 0; k < map.size(); ++k)
+            if (map[k] == kNone)
             {
-                if (map[k] == kNone)
-                {
-                    continue;
-                }
-                if (rev.size() <= map[k])
-                {
-                    rev.resize(map[k] + 1, kNone);
-                }
-                if (rev[map[k]] == kNone)
-                {
-                    rev[map[k]] = static_cast<uint16>(k);
-                }
+                continue;
+            }
+            if (rev.size() <= map[k])
+            {
+                rev.resize(map[k] + 1, kNone);
+            }
+            if (rev[map[k]] == kNone)
+            {
+                rev[map[k]] = static_cast<uint16>(k);
             }
         }
     }
 
-    readZoneTable(dir_ + "/events.bin", "PS2EVT01", events_);
-
-    items_ = ItemSet(dir_ + "/items.bin");
+    const auto cutsceneFile = files.bytes("cutscene_map.bin");
+    if (cutsceneFile.empty())
+    {
+        return {};
+    }
 
     // A zone's values are its events back to back: u16 event, u16 count, u16 actors[count].
-    const auto cutscenesPath = dir_ + "/cutscene_map.bin";
-    ZoneTable  cutscenes;
-    if (readZoneTable(cutscenesPath, "PS2CUT01", cutscenes, "no cutscene actors are sent ahead", true))
+    const auto cutscenes = parseZoneTable(cutsceneFile, "PS2CUT01");
+    if (!cutscenes)
     {
-        for (const auto& [zone, values] : cutscenes)
+        return "cutscene_map.bin is not a valid map";
+    }
+    for (const auto& [zone, values] : *cutscenes)
+    {
+        const std::span<const uint16> record(values);
+        for (size_t i = 0; i < record.size();)
         {
-            const std::span<const uint16> record(values);
-            for (size_t i = 0; i + 2 <= record.size();)
+            if (record.size() - i < 2 || record[i + 1] > record.size() - i - 2)
             {
-                const uint16 event = record[i];
-                const size_t count = record[i + 1];
-                i += 2;
-                if (count > record.size() - i)
-                {
-                    ShowWarningFmt("compat: {}: zone {} event {} runs past the zone's record", cutscenesPath, zone, event);
-                    break;
-                }
-                const auto actors = record.subspan(i, count);
-                cutscenes_[cutsceneKey(zone, event)].assign(actors.begin(), actors.end());
-                i += count;
+                return fmt::format("cutscene_map.bin has a broken list for zone {}", zone);
             }
+            const auto actors = record.subspan(i + 2, record[i + 1]);
+            cutscenes_[cutsceneKey(zone, record[i])].assign(actors.begin(), actors.end());
+            i += 2 + actors.size();
         }
     }
+    return {};
 }
 
 auto IdMaps::lookup(const ZoneTable& maps, const uint16 zoneId, const uint16 id) -> std::optional<uint16>
@@ -160,10 +189,6 @@ auto IdMaps::hasZone(const uint16 zoneId) const -> bool
 
 auto IdMaps::hasZoneData(const uint16 zoneId) const -> bool
 {
-    if (dialog_.empty() && entity_.empty())
-    {
-        return true;
-    }
     return dialog_.contains(zoneId) || entity_.contains(zoneId);
 }
 
@@ -184,10 +209,6 @@ auto IdMaps::hasItem(const uint16 itemId) const -> bool
 
 auto IdMaps::hasEvent(const uint16 zoneId, const uint16 eventId) const -> bool
 {
-    if (events_.empty())
-    {
-        return true;
-    }
     const auto it = events_.find(zoneId);
     return it != events_.end() && std::binary_search(it->second.begin(), it->second.end(), eventId);
 }

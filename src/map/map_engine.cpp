@@ -50,6 +50,8 @@
 #include "zone.h"
 #include "zone_entities.h"
 
+#include "compatibility/profile.h"
+
 #include "ai/controllers/automaton_controller.h"
 
 #include "items/item_equipment.h"
@@ -151,6 +153,9 @@ auto MapEngine::init() -> Task<void>
 
     ShowInfo("do_init: zlib is reading");
     zlib_init();
+
+    ShowInfo("do_init: loading client compatibility profiles");
+    std::ignore = compatibility::profiles();
 
     ShowInfo("do_init: starting ZMQ thread");
     ipcClient_ = std::make_unique<IPCClient>(networking(), application_.zmqService());

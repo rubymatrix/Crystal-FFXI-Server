@@ -21,6 +21,7 @@
 
 #include "search_engine.h"
 #include "common/lua.h"
+#include "compatibility/search_layout.h"
 #include "data_loader.h"
 
 SearchEngine::SearchEngine(Scheduler& scheduler)
@@ -56,6 +57,8 @@ SearchEngine::~SearchEngine()
 
 void SearchEngine::onInitialize()
 {
+    compatibility::loadSearchItems();
+
     if (settings::get<bool>("search.EXPIRE_AUCTIONS"))
     {
         ShowInfoFmt("AH task to return items older than {} days is running", settings::get<uint16>("search.EXPIRE_DAYS"));

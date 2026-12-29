@@ -330,6 +330,13 @@ int32 MapNetworking::recv_parse(uint8* buff, size_t* buffsize, MapSession* PSess
             ShowWarningFmt("recv_parse: charid {}: no translation profile for this console build; it gets today's packets as they are", packetCharID);
         }
 
+        // Without its id maps an older client gets ids it doesn't know, which can lock it up
+        if (const auto* profile = PSession->client.profile; profile != nullptr && !profile->maps().problem().empty())
+        {
+            ShowErrorFmt("recv_parse: charid {} from {} refused, the id maps of client version {} can't be used: {}", packetCharID, ipp.toString(), profile->name(), profile->maps().problem());
+            return -1;
+        }
+
         // A character saved in a zone this client's install has no files for starts at its home point instead
         // (charutils::SendToZone does the same for zone changes)
         if (const auto rsetZone = db::preparedStmt("SELECT pos_zone, home_zone FROM chars WHERE charid = ? LIMIT 1", packetCharID);

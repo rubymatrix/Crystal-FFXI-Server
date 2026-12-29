@@ -16,15 +16,17 @@ generated on a machine that has both installs (`tools/compat/`) and read by the 
 | `cutscene_map.bin` | `PS2CUT01` | per-zone lists | 2010 event → the actors it uses (2010 indexes) | 65,808 B, 200 zones |
 | `items.bin` | `PS2ITM01` | bitset | the item ids the 2010 install has | 8,200 B |
 
-A missing or invalid file does not stop the server. That one remapping is simply off (ids pass unchanged, nothing is
-filtered) and the log says so:
-`compat: <path> missing or invalid; its ids are not remapped` (`items.bin`: `...; items are not filtered`). A missing
-`cutscene_map.bin` is expected for clients that don't need one and only gets an info line:
-`compat: <path> not present; no cutscene actors are sent ahead`.
+`maps.yaml` beside them says where the maps came from and holds the size and SHA-256 of each. If a map is missing,
+damaged or doesn't match `maps.yaml`, the server still runs, but the map server refuses logins from that client version:
+wrong ids can lock an older client up. The search server shows that version empty auction lists. Both log the reason at
+startup. Only `cutscene_map.bin` may be left out, for clients that don't need one.
+
+**After changing a map, run `python tools/compat/maps_yaml.py <version>`** and commit `maps.yaml` with it. The
+repository's sanity checks fail if you forget (`maps_yaml.py --check`).
 
 ## Conventions
 
-- **Little-endian** everywhere, no padding, no checksum.
+- **Little-endian** everywhere, no padding. The checksums are in `maps.yaml`.
 - **Magic**: the first 8 bytes, ASCII, no terminator. The loader checks it and refuses the file otherwise.
 - **`0xFFFF`** in a table means "no counterpart".
 - **Zone ids** are today's (PC) zone ids. Zone files for zones 256 and up sit 1,320 ids lower in the final PS2 install than on
@@ -157,20 +159,18 @@ offset  size    field
 - Directory: `res/compatibility/<version>/`, relative to the map server's working directory, named after the client
   version the profile was made for (`20100904_2` here). A version's first digit names its platform: `2` PS2, `3` PC,
   `4` Xbox 360 (`src/compatibility/version.h`).
+- `data_version` in `maps.yaml` is the client version of the files the maps were made from. The log has a warning when
+  it isn't the version the maps are used for, as for `30100317_3`, which uses maps made from the July 2009 files.
 - A profile is chosen per session. The lobby stores the client's version string in `accounts_sessions.client_version`;
   the profile made for that version, or whose `versions.txt` lists it (or the 0x00A `Ver`), serves it. The PS2 sends
   `Ver 0`, so the string decides. If nothing matches, the first profile of the same console platform serves the
   session, so a wrong or missing version can silently pick the wrong set of maps. A PC version nothing lists gets
   today's layout.
-- The maps load **once, lazily, at the first session of that profile**. After replacing a file, restart `xi_map`.
-- A healthy first session logs one line per file:
+- The maps load **once, at startup**. After replacing a file, restart `xi_map` and `xi_search`.
+- When something is wrong, the log says so at startup and again at each refused login:
 
 ```
-compat: res/compatibility/20100904_2/dialog_map.bin: 243 zones
-compat: res/compatibility/20100904_2/entity_map.bin: 256 zones
-compat: res/compatibility/20100904_2/events.bin: 255 zones
-compat: res/compatibility/20100904_2/items.bin loaded
-compat: res/compatibility/20100904_2/cutscene_map.bin: 200 zones
+compatibility: logins from client version 20100904_2 are refused, its id maps can't be used: events.bin is missing
 ```
 
 ## Building them
@@ -202,7 +202,7 @@ python entity_map_hints.py <version> <in entity_map.bin> [<out entity_map.bin>]
 XI_OLD=<older install root> XI_OLD_HIGH_SHIFT=1320 python entity_map_suffix.py <in entity_map.bin> [<out entity_map.bin>]
 ```
 
-**Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `tools/compat/corrections/<version>.yaml` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`). The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
+**Caveat: the shipped files are not reproducible from the install used for this work.** Regenerating from the install this work was done on (the FFXI-PS2 repo's `install/image/ffxi`) gives `entity_map.bin` with 243 zones (shipped: 256) and `items.bin` with 12,413 items (shipped: 12,392), and the bytes differ. The shipped maps were built from different inputs. The retail build is `20100904` plus a ROM4 update that is kept apart in that repo (`rom4-new/`), and which of the two states was installed when the shipped files were built is not recorded. Until that is settled, treat the shipped files as the reference, patch them rather than regenerating them, and compare any regenerated file against them (zone counts, `cmp`) before replacing one. To patch `entity_map.bin`, add the pair to `tools/compat/corrections/<version>.yaml` and run the hints pass on the file in place (`python entity_map_hints.py <version> <file> <file>`), then `python maps_yaml.py <version>`. The Crystal module's NPC lists follow this map, so a newly mapped NPC also has to leave `modules/crystal/data/zones/*/npcs.yaml`.
 
 ### From content packs
 
@@ -214,7 +214,7 @@ cd tools/compat
 python build_from_packs.py <older pack> <today's pack> <version> <out folder>
 ```
 
-It never writes to `res/compatibility/`. The out folder gets the maps and `report.json`, which lists every value that
+It never writes to `res/compatibility/`. The out folder gets the maps, their `maps.yaml`, and `report.json`, which lists every value that
 differs from the shipped files. Read that before copying anything over.
 
 - It uses the matching rules of the scripts above, plus one: an unnamed actor of today that plays all the events of an
@@ -261,6 +261,7 @@ Expected values for the shipped `20100904_2` set: `dialog_map.bin` 243 zones, `e
 
 Make a new directory `res/compatibility/<version>/` (the client's patch.ver version string, e.g. `30100317_3`) with
 the four files built from that install (and `cutscene_map.bin` if its client requests cutscene actors one by one), and
+a `maps.yaml` (`python tools/compat/maps_yaml.py <version> --source "<where the maps came from>"`), and
 optionally a `versions.txt` listing further version strings or `0x00A Ver` values the same profile serves (one per
 line, `#` starts a comment). Then add the version to its platform's factory in
 `src/compatibility/platforms/` (`pc.cpp`, `ps2.cpp`) with the protocol it speaks.

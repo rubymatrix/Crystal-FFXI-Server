@@ -54,7 +54,12 @@ auto buildProfiles() -> std::vector<std::unique_ptr<Profile>>
             ShowWarningFmt("compatibility: release {} speaks protocol {:?}, which the map server does not have; it is not translated", r.version.text, r.protocol);
             continue;
         }
-        out.push_back(std::make_unique<Profile>(r, *protocol));
+        const auto& profile = out.emplace_back(std::make_unique<Profile>(r, *protocol));
+        if (const auto& problem = profile->maps().problem(); !problem.empty())
+        {
+            ShowErrorFmt("compatibility: logins from client version {} are refused, its id maps can't be used: {}", r.version.text, problem);
+            continue;
+        }
         ShowInfoFmt("compatibility: profile {} ({}) speaks {}", r.version.text, platformName(r.version.platform), protocol->describe());
     }
     return out;
@@ -97,16 +102,8 @@ auto resultName(const Result r) -> const char*
 Profile::Profile(const Release& release, const Protocol& protocol)
 : release_(&release)
 , protocol_(&protocol)
+, maps_("res/compatibility/" + release.version.text, release.version.text)
 {
-}
-
-auto Profile::maps() const -> const IdMaps&
-{
-    if (!maps_)
-    {
-        maps_ = std::make_unique<IdMaps>("res/compatibility/" + name());
-    }
-    return *maps_;
 }
 
 auto Profile::translateS2C(MapSession* PSession, CBasicPacket& packet) const -> Result

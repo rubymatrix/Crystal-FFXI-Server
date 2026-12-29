@@ -39,7 +39,7 @@
 // version with the protocol its client speaks (compatibility/protocol.h) and with its id maps
 // (compatibility/id_maps.h) from res/compatibility/<version>/.
 //
-// Profiles are built once, by the platform factories (compatibility/platforms/). A session is matched on the
+// Profiles are built once, at startup, from the platform factories (compatibility/platforms/). A session is matched on the
 // version string the lobby stored for it, then on the Ver of its 0x00A (further versions and Ver values a
 // profile serves are listed in res/compatibility/<version>/versions.txt); failing both, the first profile
 // registered for a console platform serves it; a PC version no profile lists gets today's layout.
@@ -107,16 +107,19 @@ public:
         return protocol_->clientHandles(id);
     }
 
-    // The version's id maps (res/compatibility/<version>/), loaded on first use
-    auto maps() const -> const IdMaps&;
+    // The version's id maps (res/compatibility/<version>/)
+    auto maps() const -> const IdMaps&
+    {
+        return maps_;
+    }
 
     auto translateS2C(MapSession* PSession, CBasicPacket& packet) const -> Result;
     auto translateC2S(MapSession* PSession, CBasicPacket& packet) const -> Result;
 
 private:
-    const Release*                  release_;
-    const Protocol*                 protocol_;
-    mutable std::unique_ptr<IdMaps> maps_;
+    const Release*  release_;
+    const Protocol* protocol_;
+    IdMaps          maps_;
 };
 
 auto profiles() -> const std::vector<std::unique_ptr<Profile>>&;
