@@ -1,0 +1,189 @@
+/*
+===========================================================================
+
+  Copyright (c) 2026 Project Crystal Dev Team
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see http://www.gnu.org/licenses/
+
+===========================================================================
+*/
+
+// Messages, titles, monster moves, status icons and auto-translate phrases, as the 2010 PS2 client gets them.
+
+#include "map/action/action.h"
+#include "map/compatibility/profile.h"
+#include "map/entities/char_entity.h"
+#include "map/enums/msg_basic.h"
+#include "map/map_session.h"
+#include "map/packets/basic.h"
+#include "map/packets/s2c/0x028_battle2.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string_view>
+
+namespace
+{
+
+using compatibility::Result;
+
+auto profile(const std::string_view version) -> const compatibility::Profile*
+{
+    for (const auto& p : compatibility::profiles())
+    {
+        if (p->name() == version)
+        {
+            return p.get();
+        }
+    }
+    return nullptr;
+}
+
+struct Client
+{
+    MapSession session;
+
+    explicit Client(const std::string_view version = "20100904_2")
+    {
+        session.client.profile = profile(version);
+        REQUIRE(session.client.profile != nullptr);
+    }
+
+    // A character saves itself to the database when it's deleted, and there is no database here. So it isn't deleted.
+    ~Client()
+    {
+        static_cast<void>(session.PChar.release());
+    }
+
+    DISALLOW_COPY_AND_MOVE(Client);
+
+    auto get(CBasicPacket& packet) -> Result
+    {
+        return compatibility::translateS2C(&session, packet);
+    }
+
+    auto send(CBasicPacket& packet) -> Result
+    {
+        return compatibility::translateC2S(&session, packet);
+    }
+};
+
+void setup(CBasicPacket& packet, const uint16 id, const size_t size)
+{
+    packet.setType(id);
+    packet.setSize(size);
+}
+
+// Reads a legacy BATTLE2 packet
+struct Bits
+{
+    CBasicPacket& packet;
+    size_t        pos = 5 * 8;
+
+    auto get(const uint8 count) -> uint32
+    {
+        uint32 v = 0;
+        for (uint8 i = 0; i < count; ++i, ++pos)
+        {
+            v |= static_cast<uint32>((packet.ref<uint8>(pos / 8) >> (pos % 8)) & 1) << i;
+        }
+        return v;
+    }
+};
+
+struct Battle
+{
+    uint32 cmdArg;
+    uint32 value;
+    uint32 message;
+};
+
+// Sends an action with one target and one result to the client
+auto sendAction(Client& client, const ActionCategory category, const uint32 actionId, const MsgBasic message, const int32 value) -> Battle
+{
+    action_t action{
+        .actorId    = 1000,
+        .actiontype = category,
+        .actionid   = actionId,
+        .targets    = { { .actorId = 1001, .results = { { .param = value, .messageID = message } } } },
+    };
+    GP_SERV_COMMAND_BATTLE2 packet(action);
+    REQUIRE(client.get(packet) == Result::Rewritten);
+
+    Bits   bits{ packet };
+    Battle out{};
+    CHECK(bits.get(32) == 1000);
+    bits.get(6 + 4 + 4);
+    out.cmdArg = bits.get(32);
+    bits.get(32); // info
+    CHECK(bits.get(32) == 1001);
+    CHECK(bits.get(4) == 1);
+    bits.get(3 + 2 + 11);
+    bits.get(4 + 5);
+    out.value   = bits.get(16);
+    out.message = bits.get(10);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("legacy ids: battle messages", "[compatibility]")
+{
+    Client client;
+    client.session.PChar = std::make_unique<CCharEntity>();
+
+    const auto translate = [&](const uint16 id, const uint16 message, const size_t data, const uint32 first, const uint32 second)
+    {
+        CBasicPacket packet;
+        setup(packet, id, 0x1C);
+        packet.ref<uint32>(data)     = first;
+        packet.ref<uint32>(data + 4) = second;
+        packet.ref<uint16>(0x18)     = message;
+        const auto result            = client.get(packet);
+        return std::tuple(result != Result::Drop, packet.ref<uint16>(0x18), packet.ref<uint32>(data), packet.ref<uint32>(data + 4));
+    };
+
+    CHECK(translate(0x029, 2, 0x0C, 5, 6) == std::tuple(true, 2, 5, 6));
+    CHECK(translate(0x029, 655, 0x0C, 5, 6) == std::tuple(true, 85, 5, 6));
+    CHECK(translate(0x02D, 797, 0x10, 5, 6) == std::tuple(true, 9, 5, 6));
+    CHECK_FALSE(std::get<0>(translate(0x029, 700, 0x0C, 0, 0)));
+    CHECK_FALSE(std::get<0>(translate(0x02D, 1100, 0x10, 0, 0)));
+
+    // The check tiers still move down by one
+    CHECK(translate(0x029, 174, 0x0C, 30, 66) == std::tuple(true, 174, 30, 65));
+}
+
+TEST_CASE("legacy ids: actions", "[compatibility]")
+{
+    Client client;
+
+    // One with a close older message, and one without
+    auto battle = sendAction(client, ActionCategory::MagicFinish, 58, MsgBasic::MagicCompleteResist, 0);
+    CHECK(battle.message == 85);
+    battle = sendAction(client, ActionCategory::AbilityFinish, 58, static_cast<MsgBasic>(670), 7);
+    CHECK(battle.message == 0);
+    CHECK(battle.value == 7);
+}
+
+TEST_CASE("legacy ids: a version without these maps keeps today's ids", "[compatibility]")
+{
+    Client client("30100317_3");
+    client.session.PChar = std::make_unique<CCharEntity>();
+
+    CBasicPacket message;
+    setup(message, 0x029, 0x1C);
+    message.ref<uint16>(0x18) = 655;
+    CHECK(client.get(message) != Result::Drop);
+    CHECK(message.ref<uint16>(0x18) == 655);
+}

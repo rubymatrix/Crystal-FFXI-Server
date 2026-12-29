@@ -42,6 +42,9 @@ auto mesNum(uint16 zoneId, uint16 mesNum) -> std::optional<uint16>;
 auto hasItem(uint16 itemId) -> bool;
 auto hasEvent(uint16 zoneId, uint16 eventId) -> bool;
 
+// Ids that are the same in every zone. Nothing means that the legacy client doesn't have it.
+auto battleMessage(uint16 messageNum) -> std::optional<uint16>;
+
 // legacy map vendor utils
 struct MapOption
 {

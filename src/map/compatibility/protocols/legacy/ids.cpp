@@ -116,6 +116,11 @@ auto hasEvent(const uint16 zoneId, const uint16 eventId) -> bool
     return maps().hasEvent(zoneId, eventId);
 }
 
+auto battleMessage(const uint16 messageNum) -> std::optional<uint16>
+{
+    return maps().battleMessage(messageNum);
+}
+
 auto homePointEvent(const uint16 zoneId) -> std::optional<uint16>
 {
     if (maps().hasEvent(zoneId, kHomePointEvent))

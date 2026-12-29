@@ -137,3 +137,28 @@ keep:
      why: "the server's NPC numbers here are 4 lower than today's client's"}
   - {map: cutscene_map.bin, zones: [51, 54, 61, 65, 68, 70, 79],
      why: "the pack's Treasures of Aht Urhgan files are from the older 20100617_8 update"}
+substitutes:
+  - {map: battle_messages.bin, today: 602, older: 441,
+     why: "the same sentence; the Japanese has another arrow and line break"}
+  - {map: battle_messages.bin, today: 608, older: 100,
+     why: "only says the ability was used, not the new Treasure Hunter level"}
+  - {map: battle_messages.bin, today: 653, older: 85,
+     why: "says the spell was resisted, without the Immunobreak"}
+  - {map: battle_messages.bin, today: 654, older: 284,
+     why: "says the spell was resisted, without the Immunobreak"}
+  - {map: battle_messages.bin, today: 655, older: 85,
+     why: "says the spell was resisted, not that it was completely"}
+  - {map: battle_messages.bin, today: 656, older: 284,
+     why: "says the spell was resisted, not that it was completely"}
+  - {map: battle_messages.bin, today: 659, older: 283,
+     why: "the same sentence; the Japanese says no effect instead of a miss"}
+  - {map: battle_messages.bin, today: 674, older: 140,
+     why: "says which item was found, not how many"}
+  - {map: battle_messages.bin, today: 737, older: 100,
+     why: "only says the ability was used, not how many effects it drained"}
+  - {map: battle_messages.bin, today: 738, older: 100,
+     why: "the same sentence; the Japanese is worded differently"}
+  - {map: battle_messages.bin, today: 743, older: 100,
+     why: "only says the ability was used, not that enmity went down"}
+  - {map: battle_messages.bin, today: 747, older: 185,
+     why: "has the damage, without the Magic Burst"}

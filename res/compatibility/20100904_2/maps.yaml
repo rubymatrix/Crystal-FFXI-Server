@@ -3,7 +3,7 @@
 format_version: 1
 client_version: "20100904_2"
 data_version: "20100904_2"
-source: "Built from two content packs by build_from_packs.py 2."
+source: "Built from two content packs by build_from_packs.py 3."
 packs:
   older:
     client: "ps2-2010"
@@ -38,3 +38,7 @@ maps:
     size: 8200
     sha256: "1b66600faad75246b24d00ce6ca5bf0bcfb9627527fb3e2735e067c71a0d1204"
     items: 12390
+  battle_messages.bin:
+    size: 904
+    sha256: "eb9005e589589848a454b9ad2b75dc668597a992089b44534a3c66606565638c"
+    ids: 222

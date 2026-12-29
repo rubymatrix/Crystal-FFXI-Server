@@ -15,6 +15,7 @@ generated on a machine that has both installs (`tools/compat/`) and read by the 
 | `events.bin` | `PS2EVT01` | per-zone set | the event numbers each zone's 2010 event files carry | 45,054 B, 255 zones |
 | `cutscene_map.bin` | `PS2CUT01` | per-zone lists | 2010 event → the actors it uses (2010 indexes) | 65,808 B, 200 zones |
 | `items.bin` | `PS2ITM01` | bitset | the item ids the 2010 install has | 8,200 B |
+| `battle_messages.bin` | `PS2BTL01` | id table | today's battle message → 2010 message | 904 B, 222 ids |
 
 `maps.yaml` beside them says where the maps came from and holds the size and SHA-256 of each. If a map is missing,
 damaged or doesn't match `maps.yaml`, the server still runs, but the map server refuses logins from that client version:
@@ -168,6 +169,10 @@ offset  size  field
 
 Only ids that differ are listed. An id that isn't listed is the same in both clients, or doesn't exist in the other one if
 it is `limit` or higher. `0xFFFF` as the other id also means it doesn't exist there.
+
+| File | Used in | An id the 2010 client doesn't have |
+|---|---|---|
+| `battle_messages.bin` | 0x028, 0x029, 0x02D | 0x028 is sent with message 0 and still plays; the others are dropped |
 
 - **Generator**: `tools/compat/id_tables.py`, run by `build_from_packs.py`. It needs both the English and the Japanese text
   to match before it pairs two ids. `corrections/<version>.yaml` has a `substitutes` list for messages that have

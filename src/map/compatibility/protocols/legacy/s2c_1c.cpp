@@ -139,15 +139,28 @@ auto itemSubcontainer(MapSession* /* PSession */, CBasicPacket& /* packet */) ->
     return Result::Drop;
 }
 
+// Changes a battle message to the legacy client's. Returns false if the client doesn't have it.
+auto battleMessageToClient(CBasicPacket& packet) -> bool
+{
+    auto&      messageNum = packet.ref<uint16>(0x18);
+    const auto legacy     = ids::battleMessage(messageNum);
+    if (!legacy || *legacy >= kBattleMessages)
+    {
+        return false;
+    }
+
+    messageNum = *legacy;
+    return true;
+}
+
 // 0x029 - GP_SERV_BATTLE_MESSAGE.
 auto battleMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
-    // Bounds check the message number for legacy clients
-    const uint16 messageNum = packet.ref<uint16>(0x18);
-    if (messageNum >= kBattleMessages)
+    if (!battleMessageToClient(packet))
     {
         return Result::Drop;
     }
+    const uint16 messageNum = packet.ref<uint16>(0x18);
 
     // The 'Incredibly Easy Prey' and 'Very Easy Prey' values were added in Aug 6, 2013 and Dec 10, 2021.
     // Shift the /check tiers down one to match the pre-2013 tier table so that 'Incredibly Easy Prey'
@@ -161,14 +174,14 @@ auto battleMessage(MapSession* /* PSession */, CBasicPacket& packet) -> Result
         }
     }
 
-    return Result::Pass;
+    return Result::Rewritten;
 }
 
 // 0x02D - BATTLE_MESSAGE2
-// Bounds check the message number for legacy clients.
+// Some messages have another number on legacy clients. One they don't have is dropped.
 auto battleMessage2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
-    return packet.ref<uint16>(0x18) < kBattleMessages ? Result::Pass : Result::Drop;
+    return battleMessageToClient(packet) ? Result::Rewritten : Result::Drop;
 }
 
 // Reads the BATTLE2 bit stream. Bits are LSB-first within each byte and within each field.
@@ -245,6 +258,9 @@ constexpr auto fits(const uint32 v, const uint8 bits) -> bool
 //   proc       1 + (6, 4, 17, 10)  1 + (6, 4, 14, 10)
 //   react      1 + (6, 4, 14, 10)  1 + (6, 4, 14, 10)
 // The legacy stream is never longer than today's, so it fits in the same buffer.
+//
+// Messages are changed to the legacy client's numbers. One the client doesn't have becomes 0, no message, and the action
+// still plays.
 auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
 {
     Rewrite rw(packet);
@@ -280,6 +296,11 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
     out.put(in.get(32), 32); // cmd_arg
     out.put(in.get(32), 32); // info
 
+    const auto message = [&]() -> uint16
+    {
+        return ids::battleMessage(static_cast<uint16>(in.get(10))).value_or(0);
+    };
+
     for (uint32 t = 0; t < trgSum && in.ok; ++t)
     {
         const auto target = uid(in.get(32));
@@ -309,8 +330,8 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
             out.put(in.get(5), 5); // scale (hit distortion 2, knockback 3)
 
             out.put(std::min<uint32>(in.get(17), 0xFFFF), 16); // value, capped
-            out.put(in.get(10), 10);                           // message
-            out.put(in.get(31), 32);                           // bit
+            out.put(message(), 10);
+            out.put(in.get(31), 32); // bit
 
             const uint32 hasProc = in.get(1);
             out.put(hasProc, 1);
@@ -319,7 +340,7 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
                 out.put(in.get(6), 6);                             // proc_kind
                 out.put(in.get(4), 4);                             // proc_info
                 out.put(std::min<uint32>(in.get(17), 0x3FFF), 14); // proc_value, capped
-                out.put(in.get(10), 10);                           // proc_message
+                out.put(message(), 10);                            // proc_message
             }
 
             const uint32 hasReact = in.get(1);
@@ -329,7 +350,7 @@ auto battle2(MapSession* /* PSession */, CBasicPacket& packet) -> Result
                 out.put(in.get(6), 6);   // react_kind
                 out.put(in.get(4), 4);   // react_info
                 out.put(in.get(14), 14); // react_value
-                out.put(in.get(10), 10); // react_message
+                out.put(message(), 10);  // react_message
             }
         }
     }
