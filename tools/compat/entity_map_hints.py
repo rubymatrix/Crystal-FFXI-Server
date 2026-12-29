@@ -112,6 +112,8 @@ MOVES = {
         (244, 0x073, 0x077, 0x06E, "Upper Jeuno's Mog House moogle"),
         (245, 0x0A2, 0x0A6, 0x09E, "Lower Jeuno's Mog House moogle"),
         (246, 0x06E, 0x072, 0x06A, "Port Jeuno's Mog House moogle"),
+        # Today Harmodios has a copy that is only there for cutscenes. In 2010 the shopkeeper played those too.
+        (235, 0x021, 0x020, 0x01F, "Harmodios, the shopkeeper"),
     ],
 }
 
