@@ -15,6 +15,11 @@ A file can also have a keep list: tables to take from the shipped maps because t
     map, zones           the file and the zones to keep; without zones, the whole file
     why                  what is wrong with the packs there
 
+And a list of substitutes: what to show for an id the older client doesn't have, when it has something close.
+
+    map, today, older    the file (one of id_tables.py's) and the two ids; both texts must take the same values
+    why                  what is lost
+
 data_version is for an install whose game files are from another version than its program: the version of the files.
 """
 
@@ -43,6 +48,14 @@ def load(version):
 def load_keep(version):
     """The shipped tables the version keeps, or an empty list if it keeps none."""
     return _read(version, "keep") or []
+
+
+def load_substitutes(version):
+    """The version's substitutes as {file name: {today's id: older id}}."""
+    found = {}
+    for entry in _read(version, "substitutes") or []:
+        found.setdefault(entry["map"], {})[entry["today"]] = entry["older"]
+    return found
 
 
 def load_data_version(version):

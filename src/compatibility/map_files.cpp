@@ -27,6 +27,7 @@
 #include <glaze/yaml.hpp>
 #include <openssl/evp.h>
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -70,7 +71,17 @@ constexpr uint32 kFormatVersion = 1;
 
 auto isOptional(const std::string_view name) -> bool
 {
-    return name == "cutscene_map.bin";
+    // Without one of these the client still works: it shows a wrong or empty text, or gets no cutscene actors early
+    constexpr std::array<std::string_view, 7> kOptional = {
+        "cutscene_map.bin",
+        "battle_messages.bin",
+        "system_messages.bin",
+        "titles.bin",
+        "monster_moves.bin",
+        "status_icons.bin",
+        "auto_translate.bin",
+    };
+    return std::ranges::find(kOptional, name) != kOptional.end();
 }
 
 auto readFile(const std::string& path) -> std::optional<std::vector<uint8>>

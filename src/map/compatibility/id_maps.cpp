@@ -88,6 +88,33 @@ auto parseZoneTable(const std::span<const uint8> file, const char* magic) -> std
     return out;
 }
 
+// A file of id tables: 8-byte magic, then the tables back to back. A map that isn't there leaves the tables as they
+// are, and they pass every id. Returns false when the file is anything else.
+auto readIdTables(const MapFiles& files, const std::string_view name, const std::string_view magic, const std::initializer_list<IdTable*> tables) -> bool
+{
+    auto file = files.bytes(name);
+    if (file.empty())
+    {
+        return true;
+    }
+    if (file.size() < magic.size() || std::memcmp(file.data(), magic.data(), magic.size()) != 0)
+    {
+        return false;
+    }
+
+    file = file.subspan(magic.size());
+    for (auto* table : tables)
+    {
+        auto parsed = IdTable::parse(file);
+        if (!parsed)
+        {
+            return false;
+        }
+        *table = std::move(*parsed);
+    }
+    return file.empty();
+}
+
 auto cutsceneKey(const uint16 zoneId, const uint16 eventId) -> uint32
 {
     return (static_cast<uint32>(zoneId) << 16) | eventId;
@@ -95,9 +122,58 @@ auto cutsceneKey(const uint16 zoneId, const uint16 eventId) -> uint32
 
 } // namespace
 
+auto IdTable::parse(std::span<const uint8>& file) -> std::optional<IdTable>
+{
+    uint32 header[2] = {}; // limit, count
+    if (file.size() < sizeof(header))
+    {
+        return std::nullopt;
+    }
+    std::memcpy(header, file.data(), sizeof(header));
+    file = file.subspan(sizeof(header));
+
+    const auto [limit, count] = header;
+    if (count > file.size() / (2 * sizeof(uint16)))
+    {
+        return std::nullopt;
+    }
+
+    IdTable out;
+    out.limit_ = limit;
+    for (uint32 i = 0; i < count; ++i)
+    {
+        uint16 pair[2] = {}; // id, the other client's id
+        std::memcpy(pair, file.data(), sizeof(pair));
+        file = file.subspan(sizeof(pair));
+        out.ids_.emplace(pair[0], pair[1]);
+    }
+    return out;
+}
+
+auto IdTable::find(const uint16 id) const -> std::optional<uint16>
+{
+    if (const auto it = ids_.find(id); it != ids_.end())
+    {
+        return it->second == kNone ? std::nullopt : std::optional(it->second);
+    }
+    return id < limit_ ? std::optional(id) : std::nullopt;
+}
+
 IdMaps::IdMaps(const std::string& folder, const std::string_view version)
 {
-    const auto files = readMapFiles(folder, version, { "dialog_map.bin", "entity_map.bin", "events.bin", "items.bin", "cutscene_map.bin" });
+    const auto files = readMapFiles(folder, version, {
+                                                         "dialog_map.bin",
+                                                         "entity_map.bin",
+                                                         "events.bin",
+                                                         "items.bin",
+                                                         "cutscene_map.bin",
+                                                         "battle_messages.bin",
+                                                         "system_messages.bin",
+                                                         "titles.bin",
+                                                         "monster_moves.bin",
+                                                         "status_icons.bin",
+                                                         "auto_translate.bin",
+                                                     });
     problem_         = files.problem.empty() ? load(files) : files.problem;
 }
 
@@ -136,6 +212,31 @@ auto IdMaps::load(const MapFiles& files) -> std::string
                 rev[map[k]] = static_cast<uint16>(k);
             }
         }
+    }
+
+    if (!readIdTables(files, "battle_messages.bin", "PS2BTL01", { &battleMessages_ }))
+    {
+        return "battle_messages.bin is not a valid map";
+    }
+    if (!readIdTables(files, "system_messages.bin", "PS2SYS01", { &systemMessages_ }))
+    {
+        return "system_messages.bin is not a valid map";
+    }
+    if (!readIdTables(files, "titles.bin", "PS2TTL01", { &titles_ }))
+    {
+        return "titles.bin is not a valid map";
+    }
+    if (!readIdTables(files, "monster_moves.bin", "PS2MOV01", { &monsterMoves_ }))
+    {
+        return "monster_moves.bin is not a valid map";
+    }
+    if (!readIdTables(files, "status_icons.bin", "PS2ICN01", { &statusIcons_ }))
+    {
+        return "status_icons.bin is not a valid map";
+    }
+    if (!readIdTables(files, "auto_translate.bin", "PS2ATR01", { &phrases_, &phrasesReverse_ }))
+    {
+        return "auto_translate.bin is not a valid map";
     }
 
     const auto cutsceneFile = files.bytes("cutscene_map.bin");
@@ -221,6 +322,55 @@ auto IdMaps::cutscene(const uint16 zoneId, const uint16 eventId) const -> std::s
         return {};
     }
     return it->second;
+}
+
+auto IdMaps::battleMessage(const uint16 id) const -> std::optional<uint16>
+{
+    return battleMessages_.find(id);
+}
+
+auto IdMaps::systemMessage(const uint16 id) const -> std::optional<uint16>
+{
+    return systemMessages_.find(id);
+}
+
+auto IdMaps::title(const uint16 id) const -> std::optional<uint16>
+{
+    return titles_.find(id);
+}
+
+auto IdMaps::monsterMove(const uint16 id) const -> std::optional<uint16>
+{
+    return monsterMoves_.find(id);
+}
+
+auto IdMaps::statusIcon(const uint16 id) const -> std::optional<uint16>
+{
+    return statusIcons_.find(id);
+}
+
+auto IdMaps::statusIconFromOld(const uint16 icon, const std::span<const uint16> active) const -> uint16
+{
+    if (std::ranges::find(active, icon) != active.end())
+    {
+        return icon;
+    }
+
+    const auto shown = std::ranges::find_if(active, [&](const uint16 other)
+                                            {
+                                                return other != 0 && statusIcon(other) == icon;
+                                            });
+    return shown != active.end() ? *shown : icon;
+}
+
+auto IdMaps::phraseToOld(const uint16 phrase) const -> std::optional<uint16>
+{
+    return phrases_.find(phrase);
+}
+
+auto IdMaps::phraseFromOld(const uint16 phrase) const -> std::optional<uint16>
+{
+    return phrasesReverse_.find(phrase);
 }
 
 auto IdMaps::isStatic(const uint32 uniqueNo) -> bool

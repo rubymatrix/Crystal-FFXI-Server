@@ -18,6 +18,7 @@ import struct
 import sys
 
 import yaml
+from id_tables import read_tables
 
 FORMAT_VERSION = 1
 SHIPPED = os.path.join(
@@ -29,8 +30,23 @@ MAGIC = {
     "events.bin": b"PS2EVT01",
     "cutscene_map.bin": b"PS2CUT01",
     "items.bin": b"PS2ITM01",
+    "battle_messages.bin": b"PS2BTL01",
+    "system_messages.bin": b"PS2SYS01",
+    "titles.bin": b"PS2TTL01",
+    "monster_moves.bin": b"PS2MOV01",
+    "status_icons.bin": b"PS2ICN01",
+    "auto_translate.bin": b"PS2ATR01",
 }
-OPTIONAL = {"cutscene_map.bin"}
+# The maps of the ids that are the same in every zone (id_tables.py)
+ID_TABLES = {
+    "battle_messages.bin",
+    "system_messages.bin",
+    "titles.bin",
+    "monster_moves.bin",
+    "status_icons.bin",
+    "auto_translate.bin",
+}
+OPTIONAL = {"cutscene_map.bin"} | ID_TABLES
 HEADER = """\
 # Where this client version's id maps came from, and a checksum of each. The server refuses logins from this client
 # version if a map doesn't match. After changing a map, run: python tools/compat/maps_yaml.py %s
@@ -44,6 +60,8 @@ def describe(name, raw):
     entry = {"size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
     if name == "items.bin":
         entry["items"] = sum(b.bit_count() for b in raw[8:])
+    elif name in ID_TABLES:
+        entry["ids"] = sum(len(ids) for _, ids in read_tables(raw))
     else:
         entry["zones"] = struct.unpack_from("<I", raw, 8)[0]
     return entry

@@ -43,15 +43,39 @@
 //     events.bin        "PS2EVT01"  event numbers each zone's old event files carry
 //     cutscene_map.bin  "PS2CUT01"  old event -> the actors it uses, as old indexes (compatibility/cutscene.h)
 //
+// and, for the ids that are the same in every zone, today -> old (tools/compat/id_tables.py):
+//
+//     battle_messages.bin  "PS2BTL01"
+//     system_messages.bin  "PS2SYS01"
+//     titles.bin           "PS2TTL01"
+//     monster_moves.bin    "PS2MOV01"
+//     status_icons.bin     "PS2ICN01"
+//     auto_translate.bin   "PS2ATR01"  (and back)
+//
 // maps.yaml lists them with their checksums (compatibility/map_files.h). If a map is missing or damaged, none of them
 // are used: problem() says what is wrong, and the map server refuses the version's logins.
 // cutscene_map.bin is optional (only clients that request cutscene actors one by one need it): without it, no
-// actors are sent ahead.
+// actors are sent ahead. The maps in the second list are optional too: without one, its ids are sent as they are.
 
 namespace compatibility
 {
 
 struct MapFiles;
+
+// Ids that mean the same thing in every zone. Only the ones that differ are listed.
+class IdTable
+{
+public:
+    // Reads one table and moves the file forward to what follows it. Returns nothing when the data is anything else.
+    static auto parse(std::span<const uint8>& file) -> std::optional<IdTable>;
+
+    // The other client's id, or nothing if that client doesn't have it
+    auto find(uint16 id) const -> std::optional<uint16>;
+
+private:
+    uint32                             limit_ = 0x10000; // ids from here on don't exist, unless they are listed
+    std::unordered_map<uint16, uint16> ids_;
+};
 
 class IdMaps
 {
@@ -74,6 +98,21 @@ public:
     // The actors an old event uses, as the old client's indexes in the order it checks them; empty when the event
     // has no list.
     auto cutscene(uint16 zoneId, uint16 eventId) const -> std::span<const uint16>;
+
+    // Today's id -> the older client's
+    auto battleMessage(uint16 id) const -> std::optional<uint16>;
+    auto systemMessage(uint16 id) const -> std::optional<uint16>;
+    auto title(uint16 id) const -> std::optional<uint16>;
+    auto monsterMove(uint16 id) const -> std::optional<uint16>;
+    auto statusIcon(uint16 id) const -> std::optional<uint16>;
+
+    // Several of today's icons can look the same on the older client. Of the icons the player has, this gives the one
+    // the client means: the icon itself, or else the first that the client shows as it.
+    auto statusIconFromOld(uint16 icon, std::span<const uint16> active) const -> uint16;
+
+    // An auto-translate phrase is its group << 8 | its number in the group.
+    auto phraseToOld(uint16 phrase) const -> std::optional<uint16>;
+    auto phraseFromOld(uint16 phrase) const -> std::optional<uint16>;
 
     // Static entities (UniqueNo 0x01000000 | zone << 12 | index, ActIndex = index < 0x400).
     static auto isStatic(uint32 uniqueNo) -> bool;
@@ -99,6 +138,14 @@ private:
     ItemSet     items_;
 
     std::unordered_map<uint32, std::vector<uint16>> cutscenes_; // by zone << 16 | event
+
+    IdTable battleMessages_;
+    IdTable systemMessages_;
+    IdTable titles_;
+    IdTable monsterMoves_;
+    IdTable statusIcons_;
+    IdTable phrases_;
+    IdTable phrasesReverse_;
 };
 
 } // namespace compatibility

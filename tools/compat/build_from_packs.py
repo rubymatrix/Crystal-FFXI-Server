@@ -8,7 +8,8 @@ res/compatibility/<version>/. The shipped files are never touched: read the repo
 The matching rules are those of dialog_map.py, entity_map.py, entity_map_suffix.py, event_map.py, item_map.py and
 cutscene_map.py. Three things are new: corrections/<version>.yaml replaces the hand edits of entity_map.bin and names the
 shipped tables to keep, unnamed actors that only gained events since the older client are paired (pair_by_events), and so
-are dialog lines that were only reworded in English (pair_reworded).
+are dialog lines that were only reworded in English (pair_reworded). The maps for messages, titles, monster moves, status
+icons and auto-translate come from id_tables.py.
 
 Exit code 0: built (differences are not an error). 1: nothing written but report.json, which says what is wrong.
 """
@@ -21,16 +22,17 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import corrections
+import id_tables
 import maps_yaml
 from align import align
 from content_pack import Pack, PackError
 from cutscene_map import actors_by_event, zone_values
 from entity_map_suffix import SUFFIX
-from maps_yaml import MAGIC
+from maps_yaml import ID_TABLES, MAGIC
 
 NONE = 0xFFFF
 REPORT_VERSION = 1
-BUILDER_VERSION = 2  # raise it when a change to the rules changes the maps
+BUILDER_VERSION = 3  # raise it when a change to the rules changes the maps
 SHIPPED = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "../../res/compatibility"
 )
@@ -50,7 +52,8 @@ def pair_reworded(pairs, today, older):
     """Pair the lines whose English changed but whose Japanese didn't. Returns the pairs added.
 
     today and older are (English lines, Japanese lines). The server sends one set of values for both languages, so a line
-    with the same Japanese takes the same ones. Only lines between the same two unchanged lines are compared."""
+    with the same Japanese takes the same ones. Only lines between the same two unchanged lines are compared.
+    """
     (lines, japanese), (older_lines, older_japanese) = today, older
     if len(japanese) != len(lines) or len(older_japanese) != len(older_lines):
         return []  # the two languages don't number their lines alike
@@ -233,6 +236,16 @@ def compare(name, built):
         result["lost"] = sorted(have[0] - have[1])
         result["gained"] = sorted(have[1] - have[0])
         return result
+    if name in ID_TABLES:
+        a, b = id_tables.read_tables(shipped), id_tables.read_tables(raw)
+        result["limits"] = [[x[0], y[0]] for x, y in zip(a, b) if x[0] != y[0]]
+        result["changed"] = [
+            [n, i, x[1].get(i, i), y[1].get(i, i)]
+            for n, (x, y) in enumerate(zip(a, b))
+            for i in sorted(set(x[1]) | set(y[1]))
+            if x[1].get(i, i) != y[1].get(i, i)
+        ]
+        return result
     a, b = read_table(shipped), read_table(raw)
     result["zones_lost"] = sorted(set(a) - set(b))
     result["zones_gained"] = sorted(set(b) - set(a))
@@ -313,7 +326,7 @@ def build(args, report):
     report["reworded"] = sorted(
         [r["zone"], *pair] for r in done for pair in r.get("reworded", [])
     )
-    names = [n for n in MAGIC if n != "items.bin"]
+    names = [n for n in MAGIC if n != "items.bin" and n not in ID_TABLES]
     if older.info.get("platform") != "PlayStation 2":
         names.remove("cutscene_map.bin")  # only the PS2 asks for the actors one by one
     built = {
@@ -321,6 +334,17 @@ def build(args, report):
         for n in names
     }
     built["items.bin"] = items_bytes(older.items() | {NONE})  # 0xFFFF is gil
+    tables, notes = id_tables.build(
+        older, today, corrections.load_substitutes(args.version)
+    )
+    built.update((name, MAGIC[name] + raw) for name, raw in tables.items())
+    report["ids"] = {
+        name: {
+            why: [i for i, found in entries if found == why]
+            for why in sorted({found for _, found in entries})
+        }
+        for name, entries in notes.items()
+    }
     report["kept"] = corrections.load_keep(args.version)
     keep_shipped(built, report["kept"], os.path.join(SHIPPED, args.version))
     return built
@@ -347,6 +371,8 @@ def print_report(report):
         % (e["corrections"], e["paired_by_suffix"], e["paired_by_events"])
     )
     print("reworded dialog lines paired: %d" % len(report["reworded"]))
+    for name, found in report["ids"].items():
+        print("%s: %s" % (name, ", ".join("%d %s" % (len(i), w) for w, i in found.items())))  # fmt: skip
     for k in report["kept"]:
         zones = ", ".join(map(str, k.get("zones", ["all of it"])))
         print("kept from the shipped %s: %s" % (k["map"], zones))
